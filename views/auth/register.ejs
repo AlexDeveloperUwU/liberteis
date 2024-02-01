@@ -10,7 +10,7 @@
         <a class="h1" style="font-size: xx-large;"><b>Gestión de eventos</b></a>
       </div>
       <div class="card-body">
-        <p class="login-box-msg">Registra a un nuevo usuario</p>
+        <p class="login-box-msg" id="login-box-msg">Registra a un nuevo usuario</p>
         <form id="registerForm">
           <div class="input-group mb-3">
             <input type="text" class="form-control" placeholder="Nombre" name="fullname" id="fullname" required>
@@ -55,6 +55,7 @@
 
     <%- include('../partials/scripts') %>
     <script>
+      
       function validateForm() {
         var password = document.getElementById("password").value;
         var confirmPassword = document.getElementById("confirmPassword").value;
@@ -73,7 +74,6 @@
         var fullname = $('#fullname').val();
         var email = $('#email').val();
         var password = $('#password').val();
-        console.log(fullname, email, password);
 
         $.ajax({
           type: "POST",
