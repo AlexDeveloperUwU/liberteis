@@ -371,30 +371,28 @@ const toggleSort = (column) => {
     sortColumn.value = column;
     sortDirection.value = "asc";
   }
-  
+
   currentPage.value = 1;
 };
 
 const SortIcon = defineComponent({
   props: {
     active: Boolean,
-    direction: String
+    direction: String,
   },
   setup(props) {
     return () => {
       if (!props.active) {
-        return h('span', { class: 'ml-1 text-text-400 opacity-0 group-hover:opacity-100 transition-opacity' }, [
-          h(ChevronUp, { class: 'w-3 h-3' })
+        return h("span", { class: "ml-1 text-text-400 opacity-0 group-hover:opacity-100 transition-opacity" }, [
+          h(ChevronUp, { class: "w-3 h-3" }),
         ]);
       }
-      
-      return h('span', { class: 'ml-1 text-primary-600' }, [
-        props.direction === 'asc' 
-          ? h(ChevronUp, { class: 'w-3 h-3' }) 
-          : h(ChevronDown, { class: 'w-3 h-3' })
+
+      return h("span", { class: "ml-1 text-primary-600" }, [
+        props.direction === "asc" ? h(ChevronUp, { class: "w-3 h-3" }) : h(ChevronDown, { class: "w-3 h-3" }),
       ]);
     };
-  }
+  },
 });
 
 const normalizeString = (str) => {
@@ -445,27 +443,27 @@ const filteredUsers = computed(() => {
       let valueA, valueB;
 
       switch (sortColumn.value) {
-        case 'id':
+        case "id":
           valueA = a.id;
           valueB = b.id;
           break;
-        case 'name':
-          valueA = a.name?.toLowerCase() || '';
-          valueB = b.name?.toLowerCase() || '';
+        case "name":
+          valueA = a.name?.toLowerCase() || "";
+          valueB = b.name?.toLowerCase() || "";
           break;
-        case 'email':
-          valueA = a.email?.toLowerCase() || '';
-          valueB = b.email?.toLowerCase() || '';
+        case "email":
+          valueA = a.email?.toLowerCase() || "";
+          valueB = b.email?.toLowerCase() || "";
           break;
-        case 'type':
-          valueA = a.type || '';
-          valueB = b.type || '';
+        case "type":
+          valueA = a.type || "";
+          valueB = b.type || "";
           break;
-        case 'createdBy':
-          valueA = getCreatedByName(a.createdBy)?.toLowerCase() || '';
-          valueB = getCreatedByName(b.createdBy)?.toLowerCase() || '';
+        case "createdBy":
+          valueA = getCreatedByName(a.createdBy)?.toLowerCase() || "";
+          valueB = getCreatedByName(b.createdBy)?.toLowerCase() || "";
           break;
-        case 'lastLogin':
+        case "lastLogin":
           valueA = a.lastLogin ? new Date(a.lastLogin).getTime() : 0;
           valueB = b.lastLogin ? new Date(b.lastLogin).getTime() : 0;
           break;
@@ -476,9 +474,9 @@ const filteredUsers = computed(() => {
       if (valueA === valueB) {
         return 0;
       }
-      
-      const direction = sortDirection.value === 'asc' ? 1 : -1;
-      
+
+      const direction = sortDirection.value === "asc" ? 1 : -1;
+
       if (valueA < valueB) {
         return -1 * direction;
       } else {
@@ -595,7 +593,7 @@ const handleUserStatusToggle = async (user) => {
   );
 };
 
-import { h, defineComponent } from 'vue';
+import { h, defineComponent } from "vue";
 </script>
 
 <style>
