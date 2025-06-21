@@ -550,12 +550,11 @@ const toast = useToast();
 
 const handleSpaceStatusToggle = async (space) => {
   const isDeactivating = !space.deleted;
-  const modalText = isDeactivating
-    ? t("pages.dash.spaces.modals.deactivate.text", { name: space.name })
-    : t("pages.dash.spaces.modals.reactivate.text", { name: space.name });
-
+  
   modal.confirm(
-    modalText,
+    isDeactivating
+      ? t("pages.dash.spaces.modals.deactivate.text", { name: space.name })
+      : t("pages.dash.spaces.modals.reactivate.text", { name: space.name }),
     isDeactivating ? t("pages.dash.spaces.modals.deactivate.title") : t("pages.dash.spaces.modals.reactivate.title"),
     {
       actions: [
