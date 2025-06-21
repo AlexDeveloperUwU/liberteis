@@ -501,22 +501,17 @@ const loadSpaces = async () => {
 };
 
 onMounted(async () => {
-  console.log("Mount - route.meta.initialData:", route.meta.initialData);
-
   if (route.meta.initialData) {
     // Usar datos del fetcher
     if (route.meta.initialData.metrics) {
-      console.log("Mount - Setting metrics from initialData:", route.meta.initialData.metrics);
       metrics.value = route.meta.initialData.metrics;
     }
 
     if (route.meta.initialData.spaces) {
-      console.log("Mount - Setting spaces from initialData");
       spaces.value = route.meta.initialData.spaces;
     }
   } else {
     // Fallback si no hay datos iniciales
-    console.log("Mount - No initial data, loading manually");
     await loadSpaces();
   }
 });
