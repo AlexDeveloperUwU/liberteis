@@ -42,6 +42,7 @@ async function recreateMockDatabase() {
     host: mockEnv.MYSQL_HOST,
     user: "root",
     password: mockEnv.MYSQL_ROOT_PASSWORD,
+    allowPublicKeyRetrieval: true,
   });
 
   try {

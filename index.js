@@ -56,6 +56,7 @@ async function main() {
     user: process.env.MYSQL_USER,
     password: process.env.MYSQL_PASSWORD,
     database: process.env.MYSQL_DATABASE,
+    allowPublicKeyRetrieval: true,
     clearExpired: true,
     checkExpirationInterval: 900000,
     expiration: 604800000,
