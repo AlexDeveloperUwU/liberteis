@@ -1,6 +1,6 @@
 import { Router } from "express";
 import * as users from "../../db/userService.js";
-import { validatePass } from "../../utils/dataSecurity.js";
+import { validatePass, encryptPass } from "../../utils/dataSecurity.js";
 import ErrorManager from "../../errors/errorManager.js";
 import { logger } from "../../utils/logger.js";
 import {
@@ -14,6 +14,9 @@ import {
   parseQuery,
 } from "./schemas.js";
 
+/** Hashed against when the email is unknown, so unknown and wrong-password logins take the same time. */
+const DUMMY_HASH = encryptPass("timing-equalizer");
+
 /**
  * Express router for authentication related endpoints.
  * @type {import('express').Router}
@@ -26,18 +29,27 @@ export default api;
  * brute-force/enumeration/abuse attacks.
  * @param {number} windowMs - Length of the rate-limiting window, in milliseconds.
  * @param {number} maxAttempts - Maximum attempts allowed per IP within the window.
+ * @param {boolean} [countOnlyFailures=false] - Refund the attempt when the request succeeds, so shared IPs (e.g. a
+ *   school network) are only throttled by failed logins.
  * @returns {import('express').RequestHandler}
  */
-function createRateLimiter(windowMs, maxAttempts) {
+function createRateLimiter(windowMs, maxAttempts, countOnlyFailures = false) {
   const attempts = new Map();
 
   const limiter = (req, res, next) => {
     const now = Date.now();
     const ip = req.ip || req.connection?.remoteAddress || "unknown";
-    const entry = attempts.get(ip);
+    let entry = attempts.get(ip);
+
+    if (countOnlyFailures) {
+      res.on("finish", () => {
+        if (res.statusCode < 400 && entry.count > 0) entry.count -= 1;
+      });
+    }
 
     if (!entry || now - entry.start > windowMs) {
-      attempts.set(ip, { start: now, count: 1 });
+      entry = { start: now, count: 1 };
+      attempts.set(ip, entry);
       return next();
     }
 
@@ -59,11 +71,11 @@ function createRateLimiter(windowMs, maxAttempts) {
   return limiter;
 }
 
-const loginRateLimiter = createRateLimiter(15 * 60 * 1000, 10);
+const loginRateLimiter = createRateLimiter(15 * 60 * 1000, 10, true);
 const forgotPasswordRateLimiter = createRateLimiter(15 * 60 * 1000, 5);
 const resetPasswordRateLimiter = createRateLimiter(15 * 60 * 1000, 10);
 const magicLinkRequestRateLimiter = createRateLimiter(15 * 60 * 1000, 5);
-const magicLoginRateLimiter = createRateLimiter(15 * 60 * 1000, 10);
+const magicLoginRateLimiter = createRateLimiter(15 * 60 * 1000, 10, true);
 
 /**
  * Starts an authenticated session for a user and builds the response payload shared by all login methods.
@@ -105,6 +117,7 @@ api.post("/login", loginRateLimiter, async (req, res) => {
 
     const userResult = await users.getUserByEmail(email);
     if (!userResult.success) {
+      validatePass(password, DUMMY_HASH);
       return res.status(401).json(ErrorManager.returnError("invalidParameters"));
     }
 
@@ -157,7 +170,7 @@ api.post("/logout", (req, res) => {
  * @param {object} res - Express response object.
  */
 api.get("/me", (req, res) => {
-  if (!req._reqUser) {
+  if (!req._reqUser || req._reqUser.deleted) {
     return res.status(401).json(ErrorManager.returnError("unauthorized"));
   }
 

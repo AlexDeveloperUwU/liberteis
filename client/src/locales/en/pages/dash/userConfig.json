@@ -22,7 +22,8 @@
       "password": "Password",
       "logoutOtherSessions": "Log out other sessions",
       "theme": "Theme",
-      "language": "Language"
+      "language": "Language",
+      "currentPassword": "Current password"
     },
     "placeholders": {
       "name": "Username",
@@ -59,13 +60,14 @@
     "nameLength": "Name must be at least 3 characters long",
     "emailInvalid": "Please enter a valid email address",
     "emailExists": "This email already exists in the system",
-    "passwordLength": "Password must be at least 6 characters long",
+    "passwordLength": "Password must be at least 8 characters long",
     "cantChangeName": "Username cannot be changed",
     "updateFailed": "Error updating profile",
     "unknown": "Unknown error",
     "noResponse": "No response from the server. Please check your connection",
     "requestSetup": "Error setting up the request. Please try again",
-    "bigIntError": "Server error: Cannot process large numeric values"
+    "bigIntError": "Server error: Cannot process large numeric values",
+    "wrongCurrentPassword": "The current password is not correct"
   },
   "common": {
     "edit": "Edit profile",

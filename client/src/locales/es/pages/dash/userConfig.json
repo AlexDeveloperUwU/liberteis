@@ -22,7 +22,8 @@
       "password": "Contraseña",
       "logoutOtherSessions": "Cerrar otras sesiones",
       "theme": "Tema",
-      "language": "Idioma"
+      "language": "Idioma",
+      "currentPassword": "Contraseña actual"
     },
     "placeholders": {
       "name": "Usuario",
@@ -59,13 +60,14 @@
     "nameLength": "El nombre debe tener al menos 3 caracteres",
     "emailInvalid": "Por favor, introduce un correo electrónico válido",
     "emailExists": "El correo electrónico ya existe en el sistema",
-    "passwordLength": "La contraseña debe tener al menos 6 caracteres",
+    "passwordLength": "La contraseña debe tener al menos 8 caracteres",
     "cantChangeName": "No se puede cambiar el nombre del usuario",
     "updateFailed": "Error al actualizar el perfil",
     "unknown": "Error desconocido",
     "noResponse": "No hay respuesta del servidor. Por favor, compruebe su conexión",
     "requestSetup": "Error al configurar la solicitud. Por favor, inténtelo de nuevo",
-    "bigIntError": "Error del servidor: No se pueden procesar valores numéricos grandes"
+    "bigIntError": "Error del servidor: No se pueden procesar valores numéricos grandes",
+    "wrongCurrentPassword": "La contraseña actual no es correcta"
   },
   "common": {
     "edit": "Editar perfil",

@@ -625,7 +625,9 @@ const loadBookings = async (forceRefresh = false) => {
     ) {
       bookings = preloadedBookings;
     } else {
-      const response = await http.get(`/api/bookings/dashboard?startMonth=${startMonthStr}&endMonth=${endMonthStr}`);
+      const response = await http.get(
+        `/api/bookings/dashboard?startMonth=${startMonthStr}&endMonth=${endMonthStr}&timeZone=${Intl.DateTimeFormat().resolvedOptions().timeZone}`,
+      );
       if (response.data.success) {
         const data = response.data.data;
         bookings = data.bookings || [];

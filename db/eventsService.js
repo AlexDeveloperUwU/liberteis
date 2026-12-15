@@ -13,6 +13,14 @@ export async function addEvent(event) {
     return ErrorManager.returnError("invalidParameters");
   }
 
+  if (!event.category || (await dbc.dbGetOne("categories", event.category)).length === 0) {
+    return ErrorManager.returnError("categoryNotFound");
+  }
+
+  if (await dbc.dbNameTaken("events", "title", event.title)) {
+    return ErrorManager.returnError("duplicateName");
+  }
+
   event.id = await id.generateId("event");
   event.deleted = false;
 
@@ -40,6 +48,14 @@ export async function updateEvent(id, event) {
     const existingEvent = await getEvent(id, true);
     if (!existingEvent.success) {
       return ErrorManager.returnError("eventNotFound");
+    }
+
+    if (event.category && (await dbc.dbGetOne("categories", event.category)).length === 0) {
+      return ErrorManager.returnError("categoryNotFound");
+    }
+
+    if (await dbc.dbNameTaken("events", "title", event.title, id)) {
+      return ErrorManager.returnError("duplicateName");
     }
 
     await dbc.dbUpdateData("events", id, event);
@@ -191,10 +207,6 @@ export async function getEvents(status = "active", userId = null) {
         return ErrorManager.returnError("invalidParameters");
     }
 
-    if (result.length === 0) {
-      return ErrorManager.returnError("eventNotFound");
-    }
-
     return ErrorManager.returnSuccess(200, "Events retrieved successfully", result);
   } catch (error) {
     logger.error(`Error getting events from the database: ${error.message}`);
@@ -215,7 +227,7 @@ export async function getEventStatus(id) {
   try {
     const event = await getEvent(id, true);
     if (event.success === false) {
-      return false;
+      return event;
     }
     return event.data.deleted;
   } catch (error) {

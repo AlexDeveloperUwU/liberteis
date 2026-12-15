@@ -4,6 +4,19 @@ import { logger } from "../utils/logger.js";
 import ErrorManager from "../errors/errorManager.js";
 
 /**
+ * Checks that every space ID in a JSON-encoded list refers to an existing space.
+ * @param {string} spacesJson - JSON array of space IDs.
+ * @returns {Promise<boolean>} Whether all the spaces exist.
+ */
+async function allSpacesExist(spacesJson) {
+  const spaceIds = JSON.parse(spacesJson);
+  for (const spaceId of spaceIds) {
+    if ((await dbc.dbGetOne("spaces", spaceId)).length === 0) return false;
+  }
+  return true;
+}
+
+/**
  * Adds a category to the database.
  * @param {Object} category - Object representing the category to add.
  * @returns {Promise<Object>} Operation result.
@@ -11,6 +24,10 @@ import ErrorManager from "../errors/errorManager.js";
 export async function addCategory(category) {
   if (!category) {
     return ErrorManager.returnError("invalidParameters");
+  }
+
+  if (await dbc.dbNameTaken("categories", "name", category.name)) {
+    return ErrorManager.returnError("duplicateName");
   }
 
   category.id = await id.generateId("category");
@@ -32,6 +49,9 @@ export async function addCategory(category) {
   }
 
   try {
+    if (!(await allSpacesExist(category.spaces))) {
+      return ErrorManager.returnError("spaceNotFound");
+    }
     await dbc.dbSaveData("categories", category);
     return ErrorManager.returnSuccess(201, "Category created successfully", { code: 201 });
   } catch (error) {
@@ -57,6 +77,12 @@ export async function updateCategory(id, category) {
       return ErrorManager.returnError("categoryNotFound");
     }
 
+    if (typeof category.spaces === "string" && !(await allSpacesExist(category.spaces))) {
+      return ErrorManager.returnError("spaceNotFound");
+    }
+    if (await dbc.dbNameTaken("categories", "name", category.name, id)) {
+      return ErrorManager.returnError("duplicateName");
+    }
     await dbc.dbUpdateData("categories", id, category);
     return ErrorManager.returnSuccess(200, "Category updated successfully", { code: 200 });
   } catch (error) {

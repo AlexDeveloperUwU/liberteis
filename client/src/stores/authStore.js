@@ -5,6 +5,7 @@ export const useAuthStore = defineStore("auth", {
   state: () => ({
     user: JSON.parse(localStorage.getItem("auth_user")) || null,
     userVerified: false,
+    lastUpdateStatus: null,
   }),
   getters: {
     userType: (state) => state.user?.type || null,
@@ -118,6 +119,7 @@ export const useAuthStore = defineStore("auth", {
     },
     async updateUserProfile(userData) {
       if (!this.isAuthenticated || !this.userId) return false;
+      this.lastUpdateStatus = null;
 
       try {
         const response = await http.put(`/api/users?id=${this.userId}`, userData);
@@ -133,6 +135,7 @@ export const useAuthStore = defineStore("auth", {
         return false;
       } catch (error) {
         console.error("Error actualizando perfil de usuario:", error);
+        this.lastUpdateStatus = error.response?.status;
         return false;
       }
     },

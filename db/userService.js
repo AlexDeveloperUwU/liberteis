@@ -104,11 +104,23 @@ export async function updateUser(id, user, notifyUser, actor) {
   }
 
   try {
+    const existing = await getUser(id, true);
+    if (!existing.success) {
+      return existing;
+    }
+    if (sanitized.type && sanitized.type !== "adminUser" && (await isLastActiveAdmin(existing.data))) {
+      return ErrorManager.returnError("forbidden");
+    }
     await dbc.dbUpdateData("users", id, sanitized);
     if (notifyUser) {
       const actuallyChanged = Object.entries(sanitized).some(([field, value]) => notifyUser[field] !== value);
       if (actuallyChanged) {
-        await mailer.sendAccountChangedEmail({ ...notifyUser, ...sanitized }, "profile", changedByName(actor, id));
+        const updatedUser = { ...notifyUser, ...sanitized };
+        const changedBy = changedByName(actor, id);
+        await mailer.sendAccountChangedEmail(updatedUser, "profile", changedBy);
+        if (updatedUser.email !== notifyUser.email) {
+          await mailer.sendAccountChangedEmail({ ...updatedUser, email: notifyUser.email }, "profile", changedBy);
+        }
       }
     }
     return ErrorManager.returnSuccess(200, "User updated successfully", { code: 200 });
@@ -117,6 +129,40 @@ export async function updateUser(id, user, notifyUser, actor) {
     return ErrorManager.handleError(error);
   }
 }
+
+/**
+ * Whether the given user is the only active administrator, so removing their admin rights or disabling them
+ * would leave nobody able to manage the app.
+ * @param {object} user - The user row being demoted or disabled.
+ * @returns {Promise<boolean>} True if no other active admin exists.
+ */
+async function isLastActiveAdmin(user) {
+  if (user.type !== "adminUser" || user.deleted) return false;
+  const admins = await dbc.dbGetWhere("users", [
+    { field: "type", operator: "=", value: "adminUser" },
+    { field: "deleted", operator: "=", value: false },
+    { field: "id", operator: "!=", value: user.id },
+  ]);
+  return admins.length === 0;
+}
+
+/**
+ * Checks a plain password against a user's stored hash.
+ * @param {string} id - User ID.
+ * @param {string} password - The password to check.
+ * @returns {Promise<boolean>}
+ */
+export async function verifyUserPassword(id, password) {
+  const [user] = await dbc.dbGetOne("users", id);
+  return Boolean(user && password && ds.validatePass(password, user.hashedPassword));
+}
+
+/**
+ * Whether a user is the seeded bootstrap admin, which only its own session may change.
+ * @param {object} user - A user row.
+ * @returns {boolean}
+ */
+export const isBootstrapAdmin = (user) => user.createdBy === "System" && user.name === "Administrador";
 
 /**
  * Enables / Disables a user in the database.
@@ -129,14 +175,25 @@ export async function toggleUserStatus(id, actor) {
     return ErrorManager.returnError("invalidParameters");
   }
 
+  if (actor && actor.id === id) {
+    return ErrorManager.returnError("forbidden");
+  }
+
   try {
     const userResult = await getUser(id, true);
-    if (userResult.error) {
+    if (!userResult.success) {
       return userResult;
     }
 
     const user = userResult.data;
+    if (isBootstrapAdmin(user)) {
+      return ErrorManager.returnError("forbidden");
+    }
     const newStatus = { deleted: !user.deleted };
+
+    if (newStatus.deleted && (await isLastActiveAdmin(user))) {
+      return ErrorManager.returnError("forbidden");
+    }
 
     await dbc.dbUpdateData("users", id, newStatus);
     await mailer.sendAccountChangedEmail(user, newStatus.deleted ? "deleted" : "reactivated", changedByName(actor, id));
@@ -521,10 +578,6 @@ export async function getUsers(status = "active") {
         break;
       default:
         return ErrorManager.returnError("invalidParameters");
-    }
-
-    if (result.length === 0) {
-      return ErrorManager.returnError("userNotFound");
     }
 
     const usersWithoutPassword = result.map(({ hashedPassword, ...user }) => user);

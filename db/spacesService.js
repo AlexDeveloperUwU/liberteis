@@ -13,6 +13,10 @@ export async function addSpace(space) {
     return ErrorManager.returnError("invalidParameters");
   }
 
+  if (await dbc.dbNameTaken("spaces", "name", space.name)) {
+    return ErrorManager.returnError("duplicateName");
+  }
+
   space.id = await id.generateId("space");
   space.deleted = false;
 
@@ -40,6 +44,10 @@ export async function updateSpace(id, space) {
     const existingSpace = await getSpace(id, true);
     if (!existingSpace.success) {
       return ErrorManager.returnError("spaceNotFound");
+    }
+
+    if (await dbc.dbNameTaken("spaces", "name", space.name, id)) {
+      return ErrorManager.returnError("duplicateName");
     }
 
     await dbc.dbUpdateData("spaces", id, space);
@@ -135,10 +143,6 @@ export async function getSpaces(status = "active") {
         break;
       default:
         return ErrorManager.returnError("invalidParameters");
-    }
-
-    if (result.length === 0) {
-      return ErrorManager.returnError("spaceNotFound");
     }
 
     return ErrorManager.returnSuccess(200, "Spaces retrieved successfully", result);

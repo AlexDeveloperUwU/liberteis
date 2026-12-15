@@ -427,6 +427,7 @@ const checkImageAspectRatio = (file) => {
         aspectRatio,
       });
     };
+    img.onerror = () => resolve({ isValid: false });
     img.src = URL.createObjectURL(file);
   });
 };
@@ -466,6 +467,7 @@ const processFile = async (file) => {
   const aspectRatioCheck = await checkImageAspectRatio(file);
   if (!aspectRatioCheck.isValid) {
     showTemporaryError(t("pages.dash.eventsForm.errors.wrongAspectRatio"));
+    if (fileInput.value) fileInput.value.value = "";
     return;
   }
   imageFile.value = file;

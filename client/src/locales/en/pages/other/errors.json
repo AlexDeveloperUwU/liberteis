@@ -42,5 +42,13 @@
   "passwordResetError": "Error resetting the password.",
   "magicLinkInvalid": "This login link is invalid.",
   "magicLinkExpired": "This login link has expired.",
-  "magicLinkError": "Error sending the login link."
+  "magicLinkError": "Error sending the login link.",
+  "accessDenied": "You do not have access to this resource.",
+  "spaceNotInCategory": "The selected space is not available for this event's category.",
+  "spaceNotAvailable": "The space is already booked at that time.",
+  "invalidCategoryData": "The category data is invalid.",
+  "routeNotFound": "The requested resource does not exist.",
+  "bookingInPast": "A booking cannot be in the past.",
+  "duplicateName": "That name is already in use.",
+  "wrongCurrentPassword": "The current password is not correct."
 }

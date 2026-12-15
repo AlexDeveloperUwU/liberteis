@@ -60,6 +60,7 @@ services:
     profiles:
       - prod
     environment:
+      - NODE_ENV=production
       - MYSQL_HOST
       - MYSQL_USER
       - MYSQL_PASSWORD

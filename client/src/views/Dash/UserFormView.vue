@@ -410,7 +410,7 @@ const validateFormField = async (field, value) => {
   switch (field) {
     case "name":
       result = validateName(value);
-      errors.name = result.message || t("pages.dash.userForm.errors.nameLength");
+      errors.name = result.isValid ? "" : t("pages.dash.userForm.errors.nameLength");
       return result.isValid;
     case "email":
       result = validateEmail(value);
@@ -418,7 +418,7 @@ const validateFormField = async (field, value) => {
       return result.isValid;
     case "type":
       result = validateType(value);
-      errors.type = result.message || t("pages.dash.userForm.errors.typeRequired");
+      errors.type = result.isValid ? "" : t("pages.dash.userForm.errors.typeRequired");
       return result.isValid;
     case "password":
       result = await validatePassword(value);

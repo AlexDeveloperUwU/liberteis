@@ -178,7 +178,8 @@ const handleLogin = async () => {
     const success = await authStore.login(credentials.value.email, credentials.value.password);
     if (success) {
       toast.success(t("pages.auth.login.successMessage"), t("pages.auth.login.successTitle"));
-      await router.push("/dash/");
+      const target = route.query.redirect;
+      await router.push(typeof target === "string" && /^\/(?!\/)/.test(target) ? target : "/dash/");
     } else {
       throw new Error("Login failed");
     }

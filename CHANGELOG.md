@@ -5,6 +5,70 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.13.0] - 2026-12-15
+
+### Added
+
+- `routeNotFound` API error; unknown `/api/*` routes now return a JSON 404 instead of the SPA page.
+- JSON error handler for malformed JSON bodies and upload failures (non-image files, oversized files), replacing Express's HTML error page.
+
+### Changed
+
+- Booking times are now stored as UTC instants in a `DATETIME` column (migrated automatically on first start, converting existing bookings from the server's timezone). The server timezone no longer affects them, and the 2037 limit is gone. The client sends ISO instants; recurring bookings are expanded in the browser's timezone (DST-aware), and month filters take a `timeZone` parameter.
+- Space, category and event names must be unique among active records. A new "Allow duplicate names" setting (default off) turns the check off.
+- Changing your own password now requires the current password.
+- The Events entry is now in the sidebar for normal users.
+- Bookings can no longer be created, or moved, into the past (single and recurring); editing other fields of a past booking still works.
+- The seeded bootstrap admin can only be changed by its own session: other admins get 403 on edit, password reset and disable, and its own email can no longer be changed.
+- Emails that fail on a transport error (SMTP down) are stored encrypted in a new `mailqueue` table and retried after 1 min, 5 min, 30 min, 2 h, 6 h and 24 h, surviving restarts, so a new user's temporary password is still delivered.
+- New users default to the "system" theme instead of "light".
+- `NODE_ENV=production` is set in the `prod` Docker Compose service (secure session cookies).
+- `GET /api/bookings/user`, `/api/bookings/event` and `/api/events/category` now require a session, and normal users only see their own data there.
+- Config values must be a string, number or boolean of at most 255 characters (stored as text); `appName` and `domain` cannot be blank, and the mail password is never echoed back.
+- The last active administrator can no longer be disabled or demoted.
+- When a user's email changes, the "account changed" notice is sent to the previous address as well as the new one.
+- The login page now honors the `?redirect=` target set by the route guard (same-site paths only).
+- Request bodies now strip unknown fields (no more setting `id`, `deleted`, `status`, `groupId`, ... from the client) and validate lengths (matching the column sizes), `lang` (`en`/`es`/`gl`), `theme` (`light`/`dark`/`system`), event duration (1-1440 min) and recurrence times (`HH:mm`).
+- Creating or editing an event checks that its category exists; creating or editing a category checks that its spaces exist.
+- Recurring bookings are limited to a 366-day range.
+- Booking writes (create, update, re-enable) are serialized, so two simultaneous requests can no longer double-book a space.
+- Booking dates are normalized (ISO and date-only inputs accepted; values without an offset are read as UTC) and must be between 1970 and 9999.
+- Managers and admins creating a booking without `bookedBy` now book for themselves.
+- Spaces and categories now take `createdBy` from the session instead of the request body.
+- `GET /api/users?id=` now requires a session; normal users only receive `{id, name}` for other users.
+- Login and magic-login rate limits count only failed attempts, so shared IPs are not locked out by successful logins.
+- Plain-text versions of emails now include the info value (e.g. temporary password) and the action link.
+
+### Fixed
+
+- Login took measurably less time for an unknown email than for a wrong password, revealing which emails exist.
+- On the profile and user forms, a valid name showed a "name too short" error and disabled the submit button after the first attempt.
+- Taking an email already in use on the profile page now says so instead of a generic "update failed".
+- The event cover picker never worked in the deployed app: the Content-Security-Policy blocked `blob:` images, so the aspect-ratio check could not load the file. `blob:` is now allowed in `img-src`.
+- The event cover picker gave no feedback for a corrupt image (it hung waiting for it to load), and kept a rejected file selected so picking it again did nothing.
+- Updating an event, space or category with an empty body no longer builds an invalid SQL statement; it is a no-op.
+- Uploading a corrupt or non-image file as an event cover returned 500; it now returns 400.
+- The breached-password check (Have I Been Pwned) was blocked by the Content-Security-Policy, so it silently never worked; `api.pwnedpasswords.com` is now allowed in `connect-src`.
+- The client accepted passwords of 6-7 characters that the server then rejected; the minimum is 8 everywhere (including messages).
+- Normal users could not change their email in their profile: the pre-check hit a manager-only endpoint and always reported "email already exists".
+- The profile page read a non-existent `language` field, so every save also overwrote the stored language with the current UI language, and the theme list lacked "System".
+- An expired session on a public page (login, screen) showed the 401 error page; `/api/auth/me` failures no longer trigger it.
+- `GET /api/users?status=inactive` returned 404 when there were no disabled users.
+- Recurring bookings are inserted in a single statement (all or nothing), and the availability check queries only nearby bookings and loads event durations in one query (a 366-day series went from ~20 s per 1,000 bookings to ~2.5 s).
+- `.dockerignore` now keeps `data/` secrets (other than `dbcreds.env`), `.git` and build output out of the image.
+- Emails declared `lang="en"` regardless of the recipient's language.
+- Choosing the "system" theme failed with a 500: the `users.theme` column is widened to `varchar(10)` on startup.
+- `GET /api/events` and `GET /api/spaces` returned 404 when the list was empty; they now return an empty list like categories and bookings.
+- Invalid `startDate`/`endDate`/`startMonth`/`endMonth` on `/api/bookings/dashboard` returned 500 instead of 400.
+- Over-long names/info, bad durations, bad recurrence times and non-existent categories returned 500 instead of 400/404.
+- Booking conflicts, wrong-category spaces and denied access returned `500 Undefined error`; the missing error codes (`spaceNotAvailable`, `spaceNotInCategory`, `invalidCategoryData`, `accessDenied`) are now defined with en/es/gl translations.
+- Admins could disable their own account.
+- `/api/auth/me` accepted sessions of disabled users.
+- Toggling a non-existent event and updating a non-existent user returned 200 instead of 404.
+- Bookings could be created on disabled events or spaces.
+- Re-enabling a cancelled booking (single or group) skipped the space availability check and could double-book.
+- Invalid booking dates returned 500 instead of 400.
+
 ## [2.12.1] - 2026-11-02
 
 ### Changed

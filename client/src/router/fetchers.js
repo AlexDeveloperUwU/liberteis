@@ -59,7 +59,9 @@ export const loadDashboardHomeData = async (to) => {
   try {
     const { startMonth, endMonth } = getDashboardMonthWindow();
 
-    const response = await http.get(`/api/bookings/dashboard?startMonth=${startMonth}&endMonth=${endMonth}`);
+    const response = await http.get(
+      `/api/bookings/dashboard?startMonth=${startMonth}&endMonth=${endMonth}&timeZone=${Intl.DateTimeFormat().resolvedOptions().timeZone}`,
+    );
 
     const data = response.data.success ? response.data.data || {} : null;
     const metricsRaw = data?.metrics || {};

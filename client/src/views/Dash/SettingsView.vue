@@ -27,6 +27,14 @@
                   : t('pages.dash.settings.common.disabled')
               " />
             <InfoRow
+              icon="copy"
+              :label="t('pages.dash.settings.form.labels.allowDuplicateNames')"
+              :value="
+                formData.allowDuplicateNames
+                  ? t('pages.dash.settings.common.enabled')
+                  : t('pages.dash.settings.common.disabled')
+              " />
+            <InfoRow
               icon="mail"
               :label="t('pages.dash.settings.form.labels.mailEnabled')"
               :value="
@@ -112,6 +120,24 @@
                 <DsToggle
                   v-model="formData.enableWeekends"
                   :aria-label="t('pages.dash.settings.form.labels.enableWeekends')" />
+              </div>
+
+              <div
+                class="flex items-center justify-between p-3 bg-background-100 rounded-lg border border-background-200">
+                <div class="flex items-center">
+                  <Copy class="w-5 h-5 text-primary-600 mr-3" />
+                  <div>
+                    <p class="text-text-800 font-medium text-sm">
+                      {{ t("pages.dash.settings.form.labels.allowDuplicateNames") }}
+                    </p>
+                    <p class="text-xs text-text-600">
+                      {{ t("pages.dash.settings.form.placeholders.allowDuplicateNames") }}
+                    </p>
+                  </div>
+                </div>
+                <DsToggle
+                  v-model="formData.allowDuplicateNames"
+                  :aria-label="t('pages.dash.settings.form.labels.allowDuplicateNames')" />
               </div>
             </div>
 
@@ -220,7 +246,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
-import { Settings, Mail, ShieldCheck, Calendar } from "@lucide/vue";
+import { Settings, Mail, ShieldCheck, Calendar, Copy } from "@lucide/vue";
 import { useToast } from "@/composables/useToast";
 import { useConfigStore } from "@/stores/configStore";
 import PageHeader from "@/components/data/PageHeader.vue";
@@ -238,6 +264,7 @@ const formData = reactive({
   appName: "",
   domain: "",
   enableWeekends: false,
+  allowDuplicateNames: false,
   favicon: "",
   mailEnabled: false,
   mailHostPort: "",
@@ -251,6 +278,7 @@ const initialFormData = reactive({
   appName: "",
   domain: "",
   enableWeekends: false,
+  allowDuplicateNames: false,
   favicon: "",
   mailEnabled: false,
   mailHostPort: "",
@@ -268,6 +296,7 @@ const loadSettings = () => {
   formData.appName = configStore.getConfigValue("appName", "EvenTeis");
   formData.domain = configStore.getConfigValue("domain", "http://localhost:3000");
   formData.enableWeekends = configStore.getConfigValue("enableWeekends", "true") === "true";
+  formData.allowDuplicateNames = configStore.getConfigValue("allowDuplicateNames", "false") === "true";
   formData.favicon = configStore.getConfigValue("favicon", "");
   formData.mailEnabled = configStore.getConfigValue("mailEnabled", "false") === "true";
   formData.mailHostPort = configStore.getConfigValue("mailHostPort", "");
@@ -280,6 +309,7 @@ const loadSettings = () => {
   initialFormData.appName = formData.appName;
   initialFormData.domain = formData.domain;
   initialFormData.enableWeekends = formData.enableWeekends;
+  initialFormData.allowDuplicateNames = formData.allowDuplicateNames;
   initialFormData.favicon = formData.favicon;
   initialFormData.mailEnabled = formData.mailEnabled;
   initialFormData.mailHostPort = formData.mailHostPort;
@@ -300,6 +330,7 @@ const formChanged = computed(() => {
     formData.appName !== initialFormData.appName ||
     formData.domain !== initialFormData.domain ||
     formData.enableWeekends !== initialFormData.enableWeekends ||
+    formData.allowDuplicateNames !== initialFormData.allowDuplicateNames ||
     formData.favicon !== initialFormData.favicon ||
     formData.mailEnabled !== initialFormData.mailEnabled ||
     formData.mailHostPort !== initialFormData.mailHostPort ||
@@ -319,6 +350,7 @@ const resetForm = () => {
   formData.appName = initialFormData.appName;
   formData.domain = initialFormData.domain;
   formData.enableWeekends = initialFormData.enableWeekends;
+  formData.allowDuplicateNames = initialFormData.allowDuplicateNames;
   formData.favicon = initialFormData.favicon;
   formData.mailEnabled = initialFormData.mailEnabled;
   formData.mailHostPort = initialFormData.mailHostPort;
@@ -346,6 +378,9 @@ const handleSubmit = async () => {
     }
     if (formData.enableWeekends !== initialFormData.enableWeekends) {
       updates.push(configStore.updateConfig("enableWeekends", formData.enableWeekends ? "true" : "false"));
+    }
+    if (formData.allowDuplicateNames !== initialFormData.allowDuplicateNames) {
+      updates.push(configStore.updateConfig("allowDuplicateNames", formData.allowDuplicateNames ? "true" : "false"));
     }
     if (formData.favicon !== initialFormData.favicon) {
       updates.push(configStore.updateConfig("favicon", formData.favicon));

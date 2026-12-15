@@ -217,7 +217,7 @@ const passwordStrength = computed(() => {
 
 const canSubmit = computed(
   () =>
-    password.value.length >= 6 &&
+    password.value.length >= 8 &&
     passwordValidationResult.isValid &&
     !isValidatingPassword.value &&
     confirmPassword.value === password.value,

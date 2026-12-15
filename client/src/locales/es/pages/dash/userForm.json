@@ -75,7 +75,7 @@
     "emailInvalid": "Por favor, introduce un correo electrónico válido",
     "typeRequired": "El tipo de usuario es obligatorio",
     "emailExists": "El correo electrónico ya existe en el sistema",
-    "passwordLength": "La contraseña debe tener al menos 6 caracteres",
+    "passwordLength": "La contraseña debe tener al menos 8 caracteres",
     "loadingUser": "Error al cargar los datos del usuario",
     "noResponse": "No hay respuesta del servidor. Por favor, compruebe su conexión",
     "requestSetup": "Error al configurar la solicitud. Por favor, inténtelo de nuevo",

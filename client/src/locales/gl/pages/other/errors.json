@@ -42,5 +42,13 @@
   "passwordResetError": "Erro ao restablecer o contrasinal.",
   "magicLinkInvalid": "Esta ligazón de acceso non é válida.",
   "magicLinkExpired": "Esta ligazón de acceso caducou.",
-  "magicLinkError": "Erro ao enviar a ligazón de acceso."
+  "magicLinkError": "Erro ao enviar a ligazón de acceso.",
+  "accessDenied": "Non tes acceso a este recurso.",
+  "spaceNotInCategory": "O espazo seleccionado non está dispoñible para a categoría deste evento.",
+  "spaceNotAvailable": "O espazo xa está reservado nese horario.",
+  "invalidCategoryData": "Os datos da categoría non son válidos.",
+  "routeNotFound": "O recurso solicitado non existe.",
+  "bookingInPast": "Unha reserva non pode estar no pasado.",
+  "duplicateName": "Ese nome xa está en uso.",
+  "wrongCurrentPassword": "O contrasinal actual non é correcto."
 }
