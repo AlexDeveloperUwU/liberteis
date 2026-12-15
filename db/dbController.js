@@ -30,6 +30,7 @@ const VALID_TABLES = new Set([
   "categories",
   "events",
   "bookings",
+  "mailqueue",
 ]);
 
 function assertValidTable(table) {
@@ -43,6 +44,7 @@ const dbPool = mysql.createPool({
   user: envConfig.MYSQL_USER,
   password: envConfig.MYSQL_PASSWORD,
   database: envConfig.MYSQL_DATABASE,
+  timezone: "Z",
 
   /**
    * Maps tinyint(1) to boolean.
@@ -61,7 +63,8 @@ const dbPool = mysql.createPool({
 /**
  * Event triggered when a connection is established with the database.
  */
-dbPool.on("connection", () => {
+dbPool.on("connection", (connection) => {
+  connection.query("SET time_zone = '+00:00'");
   logger.info(`Connection established with the database`);
 });
 
@@ -111,7 +114,7 @@ export async function dbCreateTables() {
       .addColumn("createdDate", "timestamp", (col) => col.defaultTo(sql`CURRENT_TIMESTAMP`))
       .addColumn("lastLogin", "timestamp")
       .addColumn("lang", "varchar(2)", (col) => col.defaultTo("gl"))
-      .addColumn("theme", "varchar(5)", (col) => col.defaultTo("light"))
+      .addColumn("theme", "varchar(10)", (col) => col.defaultTo("system"))
       .addColumn("deleted", "boolean", (col) => col.defaultTo(false).notNull())
       .addColumn("sessionVersion", "integer", (col) => col.defaultTo(0).notNull())
       .execute();
@@ -123,6 +126,12 @@ export async function dbCreateTables() {
         .execute();
     } catch (e) {
       /* Column might already exist */
+    }
+
+    try {
+      await sql`ALTER TABLE users MODIFY theme varchar(10) DEFAULT 'system'`.execute(trx);
+    } catch (e) {
+      /* Column already widened */
     }
 
     await trx.schema
@@ -187,7 +196,7 @@ export async function dbCreateTables() {
       .addColumn("id", "varchar(50)", (col) => col.notNull().primaryKey())
       .addColumn("eventId", "varchar(50)", (col) => col.references("events.id"))
       .addColumn("space", "varchar(50)", (col) => col.references("spaces.id"))
-      .addColumn("bookingDate", "timestamp", (col) => col.notNull())
+      .addColumn("bookingDate", "datetime", (col) => col.notNull())
       .addColumn("bookedBy", "varchar(50)", (col) => col.references("users.id"))
       .addColumn("bookedDate", "timestamp", (col) => col.notNull().defaultTo(sql`CURRENT_TIMESTAMP`))
       .addColumn("info", "varchar(500)")
@@ -256,8 +265,57 @@ export async function dbCreateTables() {
         .execute();
     }
 
+    await trx.schema
+      .createTable("mailqueue")
+      .ifNotExists()
+      .addColumn("id", "varchar(50)", (col) => col.notNull().primaryKey())
+      .addColumn("payload", "text", (col) => col.notNull())
+      .addColumn("attempts", "integer", (col) => col.defaultTo(0).notNull())
+      .addColumn("nextAttempt", "datetime", (col) => col.notNull())
+      .execute();
+
+    if (!configRows.some((row) => row.id === "allowDuplicateNames")) {
+      await trx.insertInto("config").values({ id: "allowDuplicateNames", value: "false" }).execute();
+    }
+
     await createAdminUser();
   });
+
+  await migrateBookingDatesToUtc();
+}
+
+/**
+ * One-off migration: `bookings.bookingDate` used to be a TIMESTAMP holding the booking's wall-clock time
+ * interpreted in the server's timezone. It is now a DATETIME holding the UTC instant, so it has no 2038 limit and
+ * no longer depends on the server timezone. Existing rows are converted using the server's local timezone, which is
+ * the one they were written in. A marker row in `config` makes the conversion run exactly once.
+ */
+async function migrateBookingDatesToUtc() {
+  const MARKER = "bookingDatesUtc";
+  if ((await db.selectFrom("config").select("id").where("id", "=", MARKER).execute()).length > 0) return;
+
+  const { rows } = await sql`SELECT DATA_TYPE AS type FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings' AND COLUMN_NAME = 'bookingDate'`.execute(db);
+  if (rows[0]?.type === "timestamp") {
+    await sql`ALTER TABLE bookings MODIFY bookingDate DATETIME NOT NULL`.execute(db);
+  }
+
+  await db.transaction().execute(async (trx) => {
+    const wallTimes = await trx.selectFrom("bookings").select(["id", "bookingDate"]).execute();
+    for (const { id, bookingDate: w } of wallTimes) {
+      const instant = new Date(
+        w.getUTCFullYear(),
+        w.getUTCMonth(),
+        w.getUTCDate(),
+        w.getUTCHours(),
+        w.getUTCMinutes(),
+        w.getUTCSeconds(),
+      );
+      await trx.updateTable("bookings").set({ bookingDate: instant }).where("id", "=", id).execute();
+    }
+    await trx.insertInto("config").values({ id: MARKER, value: "1" }).execute();
+  });
+  logger.info("Booking dates migrated to UTC");
 }
 
 /**
@@ -347,6 +405,7 @@ export async function dbSaveData(table, data) {
  */
 export async function dbUpdateData(table, id, data) {
   assertValidTable(table);
+  if (Object.keys(data).length === 0) return [];
   return await db.transaction().execute(async (trx) => {
     return await trx.updateTable(table).set(data).where("id", "=", id).execute();
   });
@@ -423,6 +482,26 @@ export async function dbDeleteData(table, id) {
   return await db.transaction().execute(async (trx) => {
     return await trx.deleteFrom(table).where("id", "=", id).execute();
   });
+}
+
+/**
+ * Whether another active record already uses `value` in `column`. Always false when the admin enabled
+ * `allowDuplicateNames`.
+ * @async
+ * @param {string} table - Table name.
+ * @param {string} column - Column holding the name (e.g. "name", "title").
+ * @param {string} value - The name to check.
+ * @param {string|null} [excludeId] - Record to ignore (the one being edited).
+ * @returns {Promise<boolean>}
+ */
+export async function dbNameTaken(table, column, value, excludeId = null) {
+  assertValidTable(table);
+  if (typeof value !== "string") return false;
+  const allowed = await db.selectFrom("config").select("value").where("id", "=", "allowDuplicateNames").execute();
+  if (allowed[0]?.value === "true") return false;
+  let query = db.selectFrom(table).select("id").where(column, "=", value.trim()).where("deleted", "=", false);
+  if (excludeId) query = query.where("id", "!=", excludeId);
+  return (await query.limit(1).execute()).length > 0;
 }
 
 /**

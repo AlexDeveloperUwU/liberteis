@@ -79,7 +79,7 @@ onBeforeUnmount(() => {
 const menuItems = computed(() => {
   const items = [
     { titleKey: "components.sidebar.home", icon: "home", route: "/dash/home", permission: "normalUser" },
-    { titleKey: "components.sidebar.events", icon: "calendar-days", route: "/dash/events", permission: "managerUser" },
+    { titleKey: "components.sidebar.events", icon: "calendar-days", route: "/dash/events", permission: "normalUser" },
     {
       titleKey: "components.sidebar.bookings",
       icon: "calendar-clock",

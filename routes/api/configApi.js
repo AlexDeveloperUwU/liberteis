@@ -20,6 +20,9 @@ const SENSITIVE_CONFIG_KEYS = ["mailUser", "mailPassword"];
  */
 const RESERVED_CONFIG_KEYS = ["mockMode"];
 
+/** Config keys that must never be blank: the app name and domain are used in every email and link. */
+const REQUIRED_CONFIG_KEYS = ["appName", "domain"];
+
 /**
  * Redacts a config row before it's sent to the client. `mailPassword` is never
  * returned in full (even to an admin) since it's encrypted at rest and only meant
@@ -109,6 +112,10 @@ api.post("/", requireAdmin, async (req, res) => {
       return res.status(403).json(ErrorManager.returnError("forbidden"));
     }
 
+    if (REQUIRED_CONFIG_KEYS.includes(key) && !value.trim()) {
+      return res.status(400).json(ErrorManager.returnError("invalidParameters"));
+    }
+
     const existsResult = await config.checkConfigExistence(key);
     if (!existsResult.success) {
       return res.status(existsResult.code).json(existsResult);
@@ -147,6 +154,10 @@ api.put("/", requireAdmin, async (req, res) => {
 
     if (RESERVED_CONFIG_KEYS.includes(key)) {
       return res.status(403).json(ErrorManager.returnError("forbidden"));
+    }
+
+    if (REQUIRED_CONFIG_KEYS.includes(key) && !value.trim()) {
+      return res.status(400).json(ErrorManager.returnError("invalidParameters"));
     }
 
     const existsResult = await config.checkConfigExistence(key);

@@ -19,6 +19,16 @@ function encryptIfSensitive(key, value) {
 }
 
 /**
+ * Shapes the value echoed back to the caller; the mail password is never returned.
+ * @param {string} key - The config key.
+ * @param {any} value - The submitted value.
+ * @returns {any} The value that is safe to return.
+ */
+function echoValue(key, value) {
+  return key === "mailPassword" && value ? "set" : value;
+}
+
+/**
  * One-time boot migration: re-encrypts `mailPassword` under the dedicated
  * encryption key instead of the session secret it used to share. Idempotent —
  * once the value is under the new key, decrypting it with the legacy key
@@ -51,8 +61,12 @@ export async function setConfig(key, value) {
   }
 
   try {
-    await dbc.dbSaveData("config", { id: key, value: encryptIfSensitive(key, value) });
-    return ErrorManager.returnSuccess(201, "Configuration created successfully", { key, value });
+    const stored = encryptIfSensitive(key, value);
+    if (String(stored).length > 255) {
+      return ErrorManager.returnError("invalidParameters");
+    }
+    await dbc.dbSaveData("config", { id: key, value: stored });
+    return ErrorManager.returnSuccess(201, "Configuration created successfully", { key, value: echoValue(key, value) });
   } catch (error) {
     logger.error(`Error saving config to the database: ${error.message}`);
     return ErrorManager.returnError("configSaveError");
@@ -71,8 +85,15 @@ export async function updateConfig(key, value) {
   }
 
   try {
-    await dbc.dbUpdateData("config", key, { value: encryptIfSensitive(key, value) });
-    return ErrorManager.returnSuccess(200, "Configuration updated successfully", { key, value });
+    const stored = encryptIfSensitive(key, value);
+    if (String(stored).length > 255) {
+      return ErrorManager.returnError("invalidParameters");
+    }
+    await dbc.dbUpdateData("config", key, { value: stored });
+    return ErrorManager.returnSuccess(200, "Configuration updated successfully", {
+      key,
+      value: echoValue(key, value),
+    });
   } catch (error) {
     logger.error(`Error updating config in the database: ${error.message}`);
     return ErrorManager.returnError("configUpdateError");

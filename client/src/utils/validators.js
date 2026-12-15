@@ -134,10 +134,10 @@ async function checkPwnedPassword(password) {
  * Validates the password (optional, but with a minimum length if provided).
  * Also checks whether the password has been compromised using HIBP.
  * @param {string} password - Password to validate.
- * @param {number} minLength - Minimum length (default 6).
+ * @param {number} minLength - Minimum length (default 8, matching the server).
  * @returns {Promise<Object>} Object with isValid (boolean), message (string), isPwned (boolean) and count (number).
  */
-export const validatePassword = async (password, minLength = 6) => {
+export const validatePassword = async (password, minLength = 8) => {
   if (!password) {
     return {
       isValid: true,

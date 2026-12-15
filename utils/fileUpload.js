@@ -15,7 +15,7 @@ const fileFilter = (req, file, cb) => {
   if (file.mimetype.startsWith("image/")) {
     cb(null, true);
   } else {
-    cb(new Error("Solo se permiten archivos de imagen"), false);
+    cb(Object.assign(new Error("Only image files are allowed"), { status: 400 }), false);
   }
 };
 
@@ -48,7 +48,7 @@ const convertToAvif = async (req, res, next) => {
     next();
   } catch (error) {
     logger.error(`Error converting to AVIF: ${error.message}`);
-    next(error);
+    next(Object.assign(error, { status: 400 }));
   }
 };
 

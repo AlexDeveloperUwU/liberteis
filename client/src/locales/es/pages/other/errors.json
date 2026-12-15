@@ -42,5 +42,13 @@
   "passwordResetError": "Error al restablecer la contraseña.",
   "magicLinkInvalid": "Este enlace de acceso no es válido.",
   "magicLinkExpired": "Este enlace de acceso ha caducado.",
-  "magicLinkError": "Error al enviar el enlace de acceso."
+  "magicLinkError": "Error al enviar el enlace de acceso.",
+  "accessDenied": "No tienes acceso a este recurso.",
+  "spaceNotInCategory": "El espacio seleccionado no está disponible para la categoría de este evento.",
+  "spaceNotAvailable": "El espacio ya está reservado en ese horario.",
+  "invalidCategoryData": "Los datos de la categoría no son válidos.",
+  "routeNotFound": "El recurso solicitado no existe.",
+  "bookingInPast": "Una reserva no puede estar en el pasado.",
+  "duplicateName": "Ese nombre ya está en uso.",
+  "wrongCurrentPassword": "La contraseña actual no es correcta."
 }

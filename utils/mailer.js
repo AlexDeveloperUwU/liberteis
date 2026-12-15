@@ -1,9 +1,11 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import crypto from "crypto";
 import nodemailer from "nodemailer";
+import * as dbc from "../db/dbController.js";
 import * as configService from "../db/configService.js";
-import { decryptData } from "./dataSecurity.js";
+import { decryptData, encryptData } from "./dataSecurity.js";
 import { logger } from "./logger.js";
 import { ensureIcon, ensureBrandIcon } from "../emails/generate-icons.mjs";
 
@@ -43,50 +45,115 @@ async function getMailSettings() {
   };
 }
 
+const RETRY_DELAYS_MS = [60_000, 300_000, 1_800_000, 7_200_000, 21_600_000, 86_400_000];
+const QUEUE_POLL_MS = 60_000;
+
 /**
- * Sends an email through the configured SMTP transport. Never throws: any
- * misconfiguration or transport error is logged and swallowed so a mail
- * failure can never break the caller's flow.
- * @param {object} params
- * @param {string} params.to - Recipient email address.
- * @param {string} params.subject - Email subject.
- * @param {string} [params.text] - Plain-text body.
- * @param {string} [params.html] - HTML body.
- * @param {object[]} [params.attachments] - Nodemailer attachments (e.g. `cid`-referenced inline images).
- * @returns {Promise<boolean>} Whether the email was actually sent.
+ * Delivers an email through the configured SMTP transport.
+ * @param {{to: string, subject: string, text?: string, html?: string, attachments?: object[]}} mail
+ * @returns {Promise<boolean>} True when sent, false when mail is disabled or not configured (nothing to retry).
+ * @throws On a transport error, which callers treat as retryable.
  */
-export async function sendMail({ to, subject, text, html, attachments }) {
-  try {
-    const settings = await getMailSettings();
+async function deliver({ to, subject, text, html, attachments }) {
+  const settings = await getMailSettings();
 
-    if (!settings.enabled || !settings.hostPort || !settings.user || !settings.password) {
-      logger.info(`Mailer not configured, skipping email to ${to}`);
-      return false;
-    }
-
-    const [host, port] = settings.hostPort.split(":");
-    const transport = nodemailer.createTransport({
-      host,
-      port: Number(port) || 587,
-      secure: settings.secure,
-      auth: { user: settings.user, pass: settings.password },
-    });
-
-    await transport.sendMail({
-      from: `${settings.appName} <${settings.fromAddress || settings.user}>`,
-      to,
-      subject,
-      text,
-      html,
-      attachments,
-    });
-
-    logger.info(`Email sent to ${to}`);
-    return true;
-  } catch (error) {
-    logger.error(`Error sending email to ${to}: ${error.message}`);
+  if (!settings.enabled || !settings.hostPort || !settings.user || !settings.password) {
+    logger.info(`Mailer not configured, skipping email to ${to}`);
     return false;
   }
+
+  const [host, port] = settings.hostPort.split(":");
+  const transport = nodemailer.createTransport({
+    host,
+    port: Number(port) || 587,
+    secure: settings.secure,
+    auth: { user: settings.user, pass: settings.password },
+  });
+
+  await transport.sendMail({
+    from: `${settings.appName} <${settings.fromAddress || settings.user}>`,
+    to,
+    subject,
+    text,
+    html,
+    attachments,
+  });
+
+  logger.info(`Email sent to ${to}`);
+  return true;
+}
+
+/**
+ * Sends an email through the configured SMTP transport. Never throws: a misconfiguration is logged and skipped, and
+ * a transport error is logged and the email is stored (encrypted) in the `mailqueue` table, where
+ * `startMailQueue()` retries it with increasing delays.
+ * @param {object} mail
+ * @param {string} mail.to - Recipient email address.
+ * @param {string} mail.subject - Email subject.
+ * @param {string} [mail.text] - Plain-text body.
+ * @param {string} [mail.html] - HTML body.
+ * @param {object[]} [mail.attachments] - Nodemailer attachments, path-based so they can be stored (e.g. `cid` icons).
+ * @returns {Promise<boolean>} Whether the email was actually sent now.
+ */
+export async function sendMail(mail) {
+  try {
+    return await deliver(mail);
+  } catch (error) {
+    logger.error(`Error sending email to ${mail.to}: ${error.message}`);
+    try {
+      await dbc.dbSaveData("mailqueue", {
+        id: crypto.randomUUID(),
+        payload: encryptData(JSON.stringify(mail)),
+        nextAttempt: new Date(Date.now() + RETRY_DELAYS_MS[0]),
+      });
+    } catch (queueError) {
+      logger.error(`Could not queue email to ${mail.to}: ${queueError.message}`);
+    }
+    return false;
+  }
+}
+
+let processingQueue = false;
+
+/**
+ * Retries every queued email that is due. A sent (or no longer sendable) email is removed; a failed one is
+ * rescheduled, and dropped after the last retry delay.
+ */
+async function processMailQueue() {
+  if (processingQueue) return;
+  processingQueue = true;
+  try {
+    const due = await dbc.dbGetWhere("mailqueue", [{ field: "nextAttempt", operator: "<=", value: new Date() }]);
+    for (const row of due) {
+      try {
+        await deliver(JSON.parse(decryptData(row.payload)));
+        await dbc.dbDeleteData("mailqueue", row.id);
+      } catch (error) {
+        const attempts = row.attempts + 1;
+        logger.error(`Queued email ${row.id} failed (attempt ${attempts}): ${error.message}`);
+        if (attempts >= RETRY_DELAYS_MS.length) {
+          await dbc.dbDeleteData("mailqueue", row.id);
+        } else {
+          await dbc.dbUpdateData("mailqueue", row.id, {
+            attempts,
+            nextAttempt: new Date(Date.now() + RETRY_DELAYS_MS[attempts]),
+          });
+        }
+      }
+    }
+  } catch (error) {
+    logger.error(`Error processing the mail queue: ${error.message}`);
+  } finally {
+    processingQueue = false;
+  }
+}
+
+/**
+ * Starts the background worker that retries queued emails; call once after the tables exist.
+ */
+export function startMailQueue() {
+  setInterval(processMailQueue, QUEUE_POLL_MS).unref();
+  processMailQueue();
 }
 
 /**
@@ -258,12 +325,20 @@ async function sendHtmlTemplatedMail(templateKey, settings, user, data) {
   const escapedData = Object.fromEntries(Object.entries(mergedData).map(([key, value]) => [key, escapeHtml(value)]));
 
   const subject = render(locale.subject, mergedData);
-  const text = render(locale.body, mergedData);
   const buttonUrl = data.actionUrl || `${settings.domain}/auth/login`;
-  const infoValue = escapeHtml(render(locale.infoValue, mergedData));
+  const rawInfoValue = render(locale.infoValue, mergedData);
+  const text = [
+    render(locale.body, mergedData),
+    rawInfoValue.trim() && `${locale.infoLabel}: ${rawInfoValue}`,
+    `${locale.buttonLabel}: ${buttonUrl}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const infoValue = escapeHtml(rawInfoValue);
   const infoSection = buildInfoSection(meta.badgeBg, locale.infoLabel, infoValue);
 
   const html = render(loadBaseTemplate(), {
+    lang: ["en", "es", "gl"].includes(user.lang) ? user.lang : "gl",
     product_name: escapeHtml(settings.appName),
     preview_text: escapeHtml(subject),
     accent_color: meta.accent,

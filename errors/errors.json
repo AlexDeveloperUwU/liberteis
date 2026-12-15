@@ -174,5 +174,37 @@
   "magicLinkError": {
     "code": 500,
     "message": "pages.other.errors.magicLinkError"
+  },
+  "accessDenied": {
+    "code": 403,
+    "message": "pages.other.errors.accessDenied"
+  },
+  "spaceNotInCategory": {
+    "code": 400,
+    "message": "pages.other.errors.spaceNotInCategory"
+  },
+  "spaceNotAvailable": {
+    "code": 409,
+    "message": "pages.other.errors.spaceNotAvailable"
+  },
+  "invalidCategoryData": {
+    "code": 500,
+    "message": "pages.other.errors.invalidCategoryData"
+  },
+  "routeNotFound": {
+    "code": 404,
+    "message": "pages.other.errors.routeNotFound"
+  },
+  "bookingInPast": {
+    "code": 400,
+    "message": "pages.other.errors.bookingInPast"
+  },
+  "duplicateName": {
+    "code": 409,
+    "message": "pages.other.errors.duplicateName"
+  },
+  "wrongCurrentPassword": {
+    "code": 403,
+    "message": "pages.other.errors.wrongCurrentPassword"
   }
 }

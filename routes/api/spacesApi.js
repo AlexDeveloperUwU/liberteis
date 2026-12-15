@@ -34,6 +34,8 @@ api.post("/", requireRole("managerUser"), async (req, res) => {
       return res.status(400).json(ErrorManager.returnError("invalidParameters"));
     }
 
+    spaceData.createdBy = req._reqUser.id;
+
     logger.info(`Creating space with name: ${spaceData.name}`);
     const result = await spaces.addSpace(spaceData);
     return res.status(result.code).json(result);

@@ -21,7 +21,8 @@
       "mailUser": "SMTP username",
       "mailPassword": "SMTP password",
       "mailFromAddress": "From address",
-      "mailEnabled": "Enable e-mail"
+      "mailEnabled": "Enable e-mail",
+      "allowDuplicateNames": "Allow duplicate names"
     },
     "placeholders": {
       "appName": "Application name",
@@ -33,7 +34,8 @@
       "mailUser": "SMTP username",
       "mailPassword": "••••••••",
       "mailFromAddress": "no-reply\\@example.com",
-      "mailEnabled": "Allow sending e-mails (password resets, magic links, notifications)."
+      "mailEnabled": "Allow sending e-mails (password resets, magic links, notifications).",
+      "allowDuplicateNames": "Let spaces, categories and events share the same name"
     },
     "hints": {
       "favicon": "URL of the icon shown in the browser tab. Leave blank to use the default icon.",

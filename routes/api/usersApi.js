@@ -83,9 +83,19 @@ api.put("/", requireAuth, async (req, res) => {
     }
 
     const currentUser = await users.getUser(id, true);
-    if (currentUser.success && currentUser.data.createdBy === "System" && currentUser.data.name === "Administrador") {
+    if (currentUser.success && users.isBootstrapAdmin(currentUser.data)) {
+      if (req._reqUser.id !== id) {
+        return res.status(403).json(ErrorManager.returnError("forbidden"));
+      }
       delete userData.name;
       delete userData.type;
+      delete userData.email;
+    }
+
+    const { currentPassword } = userData;
+    delete userData.currentPassword;
+    if (userData.password && req._reqUser.id === id && !(await users.verifyUserPassword(id, currentPassword))) {
+      return res.status(403).json(ErrorManager.returnError("wrongCurrentPassword"));
     }
 
     let passwordResult;
@@ -201,8 +211,14 @@ api.get("/", async (req, res) => {
     const { status, includeInactive } = req.query;
 
     if (id) {
+      if (!req._reqUser || req._reqUser.deleted) {
+        return res.status(401).json(ErrorManager.returnError("unauthorized"));
+      }
       const include = includeInactive === "true";
       const result = await users.getUser(id, include);
+      if (result.success && req._reqUser.type === "normalUser" && id !== req._reqUser.id) {
+        result.data = { id: result.data.id, name: result.data.name };
+      }
       return res.status(result.code).json(result);
     }
 

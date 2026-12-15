@@ -347,7 +347,6 @@ import { Calendar, Search, ImageIcon, Clock, CheckCircle2, XCircle, ClipboardLis
 import http from "@/utils/http";
 import { useToast } from "@/composables/useToast";
 import { useAuthStore } from "@/stores/authStore";
-import { toMySQLDateTime } from "@/utils/dateUtils";
 import PageHeader from "@/components/data/PageHeader.vue";
 import DsCard from "@/components/core/DsCard.vue";
 import InfoRow from "@/components/data/InfoRow.vue";
@@ -761,6 +760,7 @@ const handleSubmit = async () => {
       bookingData.recurrence = {
         startDate: formData.startDate,
         endDate: formData.endDate,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         days: Object.entries(recurrenceState)
           .filter(([, data]) => data.selected)
           .map(([dayIndex, data]) => ({
@@ -769,9 +769,7 @@ const handleSubmit = async () => {
           })),
       };
     } else {
-      bookingData.bookingDate = formData.bookingDate
-        ? toMySQLDateTime(new Date(formData.bookingDate).toISOString())
-        : "";
+      bookingData.bookingDate = formData.bookingDate ? new Date(formData.bookingDate).toISOString() : "";
     }
 
     let response;

@@ -35,6 +35,8 @@ api.post("/", requireRole("managerUser"), async (req, res) => {
       return res.status(400).json(ErrorManager.returnError("invalidParameters"));
     }
 
+    categoryData.createdBy = req._reqUser.id;
+
     try {
       categoryData.spaces = JSON.stringify(categoryData.spaces);
       logger.info(`Creating category with name: ${categoryData.name}`);

@@ -1,2 +1,10 @@
 node_modules
-
+client/node_modules
+client/dist
+views
+.git
+data/*
+!data/secrets
+data/secrets/*
+!data/secrets/dbcreds.env
+emails/assets

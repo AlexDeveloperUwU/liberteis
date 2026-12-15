@@ -2,10 +2,9 @@ import { z } from "zod";
 
 /**
  * Request-body schemas for the routes with the most direct exposure to
- * untrusted input (auth, bookings, events). Each schema is intentionally
- * loose on shape (`.passthrough()`) — it only pins down the fields the
- * service layer actually reads, as a type/format boundary check, not a
- * full data model.
+ * untrusted input. Unknown fields are stripped (zod's default), so a client can never
+ * set columns such as `id`, `deleted`, `status` or `groupId` through a body.
+ * Lengths mirror the column sizes in db/dbController.js.
  */
 
 export const loginSchema = z.object({
@@ -30,59 +29,53 @@ export const resetPasswordSchema = z.object({
   password: z.string().min(8),
 });
 
-const recurrenceSchema = z
-  .object({
-    startDate: z.string().min(1),
-    endDate: z.string().min(1),
-    days: z
-      .array(
-        z.object({
-          day: z.union([z.string(), z.number()]),
-          time: z.string().optional(),
-        }),
-      )
-      .optional(),
-  })
-  .passthrough();
+const recurrenceSchema = z.object({
+  startDate: z.string().min(1),
+  endDate: z.string().min(1),
+  timeZone: z.string().max(64).optional(),
+  days: z
+    .array(
+      z.object({
+        day: z.union([z.string(), z.number()]),
+        time: z
+          .string()
+          .regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/)
+          .optional(),
+      }),
+    )
+    .optional(),
+});
 
-export const createBookingSchema = z
-  .object({
-    eventId: z.string().min(1),
-    space: z.string().min(1),
-    bookedBy: z.string().min(1).optional(),
-    info: z.string().optional(),
-    bookingDate: z.string().optional(),
-    recurrence: recurrenceSchema.optional(),
-  })
-  .passthrough();
+export const createBookingSchema = z.object({
+  eventId: z.string().min(1),
+  space: z.string().min(1),
+  bookedBy: z.string().min(1).optional(),
+  info: z.string().max(500).optional(),
+  bookingDate: z.string().optional(),
+  recurrence: recurrenceSchema.optional(),
+});
 
-export const updateBookingSchema = z
-  .object({
-    eventId: z.string().min(1).optional(),
-    space: z.string().min(1).optional(),
-    info: z.string().optional(),
-    bookingDate: z.string().optional(),
-  })
-  .passthrough();
+export const updateBookingSchema = z.object({
+  eventId: z.string().min(1).optional(),
+  space: z.string().min(1).optional(),
+  info: z.string().max(500).optional(),
+  bookingDate: z.string().optional(),
+});
 
-export const createEventSchema = z
-  .object({
-    title: z.string().min(1),
-    info: z.string().min(1),
-    category: z.string().min(1),
-    duration: z.coerce.number().optional(),
-    createdBy: z.string().min(1).optional(),
-  })
-  .passthrough();
+export const createEventSchema = z.object({
+  title: z.string().min(1).max(200),
+  info: z.string().min(1).max(500),
+  category: z.string().min(1),
+  duration: z.coerce.number().int().min(1).max(1440).optional(),
+  createdBy: z.string().min(1).optional(),
+});
 
-export const updateEventSchema = z
-  .object({
-    title: z.string().min(1).optional(),
-    info: z.string().min(1).optional(),
-    category: z.string().min(1).optional(),
-    duration: z.coerce.number().optional(),
-  })
-  .passthrough();
+export const updateEventSchema = z.object({
+  title: z.string().min(1).max(200).optional(),
+  info: z.string().min(1).max(500).optional(),
+  category: z.string().min(1).optional(),
+  duration: z.coerce.number().int().min(1).max(1440).optional(),
+});
 
 export const idQuerySchema = z.object({ id: z.string().min(1) });
 
@@ -106,62 +99,53 @@ export const emailQuerySchema = z.object({ email: z.string().email() });
 
 export const resetTokenParamSchema = z.object({ token: z.string().min(1) });
 
-export const createCategorySchema = z
-  .object({
-    name: z.string().min(1),
-    spaces: z.array(z.unknown()),
-  })
-  .passthrough();
+export const createCategorySchema = z.object({
+  name: z.string().min(1).max(100),
+  spaces: z.array(z.string()),
+});
 
-export const updateCategorySchema = z
-  .object({
-    name: z.string().min(1).optional(),
-    spaces: z.array(z.unknown()).optional(),
-  })
-  .passthrough();
+export const updateCategorySchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+  spaces: z.array(z.string()).optional(),
+});
 
-export const createSpaceSchema = z
-  .object({
-    name: z.string().min(1),
-    location: z.string().min(1),
-    info: z.string().optional(),
-  })
-  .passthrough();
+export const createSpaceSchema = z.object({
+  name: z.string().min(1).max(100),
+  location: z.string().min(1).max(255),
+  info: z.string().max(500).optional(),
+});
 
-export const updateSpaceSchema = z
-  .object({
-    name: z.string().min(1).optional(),
-    location: z.string().min(1).optional(),
-    info: z.string().optional(),
-  })
-  .passthrough();
+export const updateSpaceSchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+  location: z.string().min(1).max(255).optional(),
+  info: z.string().max(500).optional(),
+});
 
 const userTypeSchema = z.enum(["normalUser", "managerUser", "adminUser"]);
+const langSchema = z.enum(["en", "es", "gl"]);
+const themeSchema = z.enum(["light", "dark", "system"]);
 
-export const createUserSchema = z
-  .object({
-    name: z.string().min(1),
-    email: z.string().email(),
-    type: userTypeSchema.optional(),
-    lang: z.string().min(1).optional(),
-  })
-  .passthrough();
+export const createUserSchema = z.object({
+  name: z.string().min(1).max(100),
+  email: z.string().email().max(255),
+  type: userTypeSchema.optional(),
+  lang: langSchema.optional(),
+});
 
-export const updateUserSchema = z
-  .object({
-    name: z.string().min(1).optional(),
-    email: z.string().email().optional(),
-    type: userTypeSchema.optional(),
-    lang: z.string().min(1).optional(),
-    theme: z.string().min(1).optional(),
-    password: z.string().min(8).optional(),
-    invalidateOtherSessions: z.boolean().optional(),
-  })
-  .passthrough();
+export const updateUserSchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+  email: z.string().email().max(255).optional(),
+  type: userTypeSchema.optional(),
+  lang: langSchema.optional(),
+  theme: themeSchema.optional(),
+  password: z.string().min(8).optional(),
+  currentPassword: z.string().max(200).optional(),
+  invalidateOtherSessions: z.boolean().optional(),
+});
 
 export const setConfigSchema = z.object({
   key: z.string().min(1),
-  value: z.any().refine((v) => v !== undefined, "Value is required"),
+  value: z.union([z.string(), z.number(), z.boolean()]).transform(String).pipe(z.string().max(255)),
 });
 
 /**

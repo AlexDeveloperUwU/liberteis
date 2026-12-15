@@ -22,7 +22,8 @@
       "password": "Contrasinal",
       "logoutOtherSessions": "Pechar outras sesións",
       "theme": "Tema",
-      "language": "Idioma"
+      "language": "Idioma",
+      "currentPassword": "Contrasinal actual"
     },
     "placeholders": {
       "name": "Usuario",
@@ -59,13 +60,14 @@
     "nameLength": "O nome debe ter polo menos 3 caracteres",
     "emailInvalid": "Por favor, introduce un correo electrónico válido",
     "emailExists": "O correo electrónico xa existe no sistema",
-    "passwordLength": "O contrasinal debe ter polo menos 6 caracteres",
+    "passwordLength": "O contrasinal debe ter polo menos 8 caracteres",
     "cantChangeName": "Non se pode cambiar o nome do usuario",
     "updateFailed": "Erro ao actualizar o perfil",
     "unknown": "Erro descoñecido",
     "noResponse": "Non hai resposta do servidor. Por favor, comprobe a súa conexión",
     "requestSetup": "Erro ao configurar a solicitude. Por favor, inténteo de novo",
-    "bigIntError": "Erro do servidor: Non se poden procesar valores numéricos grandes"
+    "bigIntError": "Erro do servidor: Non se poden procesar valores numéricos grandes",
+    "wrongCurrentPassword": "O contrasinal actual non é correcto"
   },
   "common": {
     "edit": "Editar perfil",

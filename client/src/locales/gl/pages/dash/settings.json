@@ -21,7 +21,8 @@
       "mailUser": "Usuario SMTP",
       "mailPassword": "Contrasinal SMTP",
       "mailFromAddress": "Enderezo de envío",
-      "mailEnabled": "Activar correo electrónico"
+      "mailEnabled": "Activar correo electrónico",
+      "allowDuplicateNames": "Permitir nomes duplicados"
     },
     "placeholders": {
       "appName": "Nome da aplicación",
@@ -33,7 +34,8 @@
       "mailUser": "Usuario SMTP",
       "mailPassword": "••••••••",
       "mailFromAddress": "no-reply\\@exemplo.com",
-      "mailEnabled": "Permite enviar correos (restablecemento de contrasinal, enlaces de acceso, avisos)."
+      "mailEnabled": "Permite enviar correos (restablecemento de contrasinal, enlaces de acceso, avisos).",
+      "allowDuplicateNames": "Permitir que espazos, categorías e eventos compartan nome"
     },
     "hints": {
       "favicon": "URL da icona que se mostra na pestana do navegador. Déixao baleiro para usar a icona por defecto.",

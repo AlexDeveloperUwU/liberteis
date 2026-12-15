@@ -54,13 +54,8 @@ api.post("/", requireAuth, async (req, res) => {
     }
 
     const type = req._reqUser.type;
-    if (type !== "managerUser" && type !== "adminUser") {
+    if ((type !== "managerUser" && type !== "adminUser") || !parsedBooking.bookedBy) {
       parsedBooking.bookedBy = req._reqUser.id;
-    }
-
-    if (!parsedBooking.bookedBy) {
-      logger.error("Invalid booking data - missing required fields");
-      return res.status(400).json(ErrorManager.returnError("invalidParameters"));
     }
 
     logger.info(`Creating booking for event: ${parsedBooking.eventId} by user: ${parsedBooking.bookedBy}`);
@@ -222,9 +217,13 @@ api.get("/dashboard", async (req, res) => {
     const userId = req._reqUser?.id;
 
     const filterUserId = userRole === "normalUser" ? userId : null;
+    if ([startDate, endDate].some((d) => d && Number.isNaN(new Date(d).getTime()))) {
+      return res.status(400).json(ErrorManager.returnError("invalidParameters"));
+    }
     const filters = {};
     if (startMonth) filters.startMonth = startMonth;
     if (endMonth) filters.endMonth = endMonth;
+    if (req.query.timeZone) filters.timeZone = String(req.query.timeZone);
     if (startDate) filters.startDate = startDate;
     if (endDate) filters.endDate = endDate;
 
@@ -247,7 +246,7 @@ api.get("/dashboard", async (req, res) => {
  * @param {object} res - Express response object.
  * @returns {object} JSON with status code and bookings data.
  */
-api.get("/event", async (req, res) => {
+api.get("/event", requireAuth, async (req, res) => {
   try {
     const query = parseQuery(eventIdQuerySchema, req.query);
     if (!query) {
@@ -258,6 +257,9 @@ api.get("/event", async (req, res) => {
 
     const include = includeInactive === "true";
     const result = await bookings.getBookingsByEvent(eventId, include);
+    if (result.success && req._reqUser.type === "normalUser") {
+      result.data = result.data.filter((booking) => booking.bookedBy === req._reqUser.id);
+    }
     return res.status(result.code).json(result);
   } catch (error) {
     logger.error(`Error in /api/bookings/event [GET]: ${error.message}`);
@@ -276,7 +278,7 @@ api.get("/event", async (req, res) => {
  * @param {object} res - Express response object.
  * @returns {object} JSON with status code and bookings data.
  */
-api.get("/user", async (req, res) => {
+api.get("/user", requireAuth, async (req, res) => {
   try {
     const query = parseQuery(userIdQuerySchema, req.query);
     if (!query) {
@@ -284,6 +286,10 @@ api.get("/user", async (req, res) => {
     }
     const { userId } = query;
     const { includeInactive } = req.query;
+
+    if (req._reqUser.type === "normalUser" && userId !== req._reqUser.id) {
+      return res.status(403).json(ErrorManager.returnError("accessDenied"));
+    }
 
     const include = includeInactive === "true";
     const result = await bookings.getBookingsByUser(userId, include);
@@ -327,10 +333,15 @@ api.get("/", async (req, res) => {
 
       return res.status(result.code).json(result);
     } else {
+      if ([startDate, endDate].some((d) => d && Number.isNaN(new Date(d).getTime()))) {
+        return res.status(400).json(ErrorManager.returnError("invalidParameters"));
+      }
       const filterUserId = userRole === "normalUser" ? userId : null;
       const filters = {};
       if (startMonth) filters.startMonth = startMonth;
       if (endMonth) filters.endMonth = endMonth;
+      if (req.query.timeZone) filters.timeZone = String(req.query.timeZone);
+      if (req.query.timeZone) filters.timeZone = String(req.query.timeZone);
       if (startDate) filters.startDate = startDate;
       if (endDate) filters.endDate = endDate;
 

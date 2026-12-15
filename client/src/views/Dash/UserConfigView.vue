@@ -57,7 +57,7 @@
               <InfoRow
                 icon="languages"
                 :label="t('pages.dash.userConfig.profile.language')"
-                :value="t(`pages.dash.userConfig.languages.${formData.language || userData.language || 'es'}`)" />
+                :value="t(`pages.dash.userConfig.languages.${formData.language || userData.lang || 'es'}`)" />
 
               <div class="flex items-start p-3 bg-background-100 rounded-lg border border-background-200">
                 <ShieldCheck class="w-5 h-5 text-primary-600 mr-3 mt-0.5" />
@@ -164,6 +164,16 @@
                       ]"></div>
                   </div>
                 </div>
+                <TextField
+                  v-if="formData.password"
+                  v-model="formData.currentPassword"
+                  type="password"
+                  autocomplete="current-password"
+                  class="mt-3"
+                  :label="t('pages.dash.userConfig.form.labels.currentPassword')"
+                  icon="shield"
+                  :error="errors.currentPassword || null"
+                  required />
                 <label v-if="formData.password" class="flex items-center gap-2 mt-3 text-sm text-text-700">
                   <input type="checkbox" v-model="formData.invalidateOtherSessions" class="rounded" />
                   {{ t("pages.dash.userConfig.form.labels.logoutOtherSessions") }}
@@ -284,7 +294,7 @@ const loadUserData = async () => {
     formData.name = userData.value.name || "";
     formData.email = userData.value.email || "";
     formData.theme = userData.value.theme || "system";
-    formData.language = userData.value.language || locale.value;
+    formData.language = userData.value.lang || locale.value;
 
     initialFormData.name = formData.name;
     initialFormData.email = formData.email;
@@ -303,6 +313,7 @@ const formData = reactive({
   name: "",
   email: "",
   password: "",
+  currentPassword: "",
   invalidateOtherSessions: true,
   theme: "system",
   language: "es",
@@ -319,6 +330,7 @@ const errors = reactive({
   name: "",
   email: "",
   password: "",
+  currentPassword: "",
   theme: "",
   language: "",
 });
@@ -335,7 +347,7 @@ const isSubmitting = ref(false);
 const buttonState = ref("default");
 const formSubmitted = ref(false);
 
-const themes = ["light", "dark"];
+const themes = ["system", "light", "dark"];
 const languages = ["es", "en", "gl"];
 
 const themeOptions = computed(() =>
@@ -431,7 +443,7 @@ const validateFormField = async (field, value) => {
   switch (field) {
     case "name":
       result = validateName(value);
-      errors.name = result.message || t("pages.dash.userConfig.errors.nameLength");
+      errors.name = result.isValid ? "" : t("pages.dash.userConfig.errors.nameLength");
       return result.isValid;
     case "email":
       result = validateEmail(value);
@@ -488,6 +500,12 @@ watch(
 );
 
 watch(
+  () => formData.currentPassword,
+  () => {
+    errors.currentPassword = "";
+  },
+);
+watch(
   () => formData.name,
   () => {
     touchedFields.name = true;
@@ -530,7 +548,7 @@ const isFormValid = computed(() => {
 
   const mandatoryFieldsValid = !errors.name && !errors.email;
 
-  const passwordValid = !formData.password || !errors.password;
+  const passwordValid = !formData.password || (!errors.password && !!formData.currentPassword);
 
   return mandatoryFieldsValid && passwordValid;
 });
@@ -562,6 +580,8 @@ const checkEmailAvailability = async (email) => {
     const response = await http.get(`/api/users/emailCheck?email=${email}`);
     return !response.data.data.exists;
   } catch (error) {
+    // Normal users may not query emails; the server still rejects a duplicate on save.
+    if (error.response?.status === 403) return true;
     console.error("Error checking email:", error);
     return false;
   }
@@ -571,8 +591,9 @@ const resetForm = () => {
   formData.name = userData.value.name || "";
   formData.email = userData.value.email || "";
   formData.password = "";
+  formData.currentPassword = "";
   formData.theme = userData.value.theme || "system";
-  formData.language = userData.value.language || locale.value;
+  formData.language = userData.value.lang || locale.value;
 
   touchedFields.name = false;
   touchedFields.email = false;
@@ -583,6 +604,7 @@ const resetForm = () => {
   errors.name = "";
   errors.email = "";
   errors.password = "";
+  errors.currentPassword = "";
   errors.theme = "";
   errors.language = "";
 
@@ -617,10 +639,11 @@ const handleSubmit = async () => {
     if (formData.email !== userData.value.email) userUpdate.email = formData.email;
     if (formData.password) {
       userUpdate.password = formData.password;
+      userUpdate.currentPassword = formData.currentPassword;
       userUpdate.invalidateOtherSessions = formData.invalidateOtherSessions;
     }
     if (formData.theme !== userData.value.theme) userUpdate.theme = formData.theme;
-    if (formData.language !== userData.value.language) userUpdate.lang = formData.language;
+    if (formData.language !== userData.value.lang) userUpdate.lang = formData.language;
 
     if (formData.language !== locale.value) {
       await ensureLocaleLoaded(formData.language);
@@ -637,6 +660,7 @@ const handleSubmit = async () => {
 
         if (userUpdate.password) {
           formData.password = "";
+          formData.currentPassword = "";
         }
 
         initialFormData.name = formData.name;
@@ -649,7 +673,14 @@ const handleSubmit = async () => {
         toast.success(t("pages.dash.userConfig.notifications.updateSuccess"));
       } else {
         buttonState.value = "error";
-        toast.error(t("pages.dash.userConfig.errors.updateFailed"));
+        const wrongCurrentPassword = authStore.lastUpdateStatus === 403 && !!userUpdate.currentPassword;
+        if (wrongCurrentPassword) errors.currentPassword = t("pages.dash.userConfig.errors.wrongCurrentPassword");
+        const emailTaken = authStore.lastUpdateStatus === 409;
+        if (emailTaken) errors.email = t("pages.dash.userConfig.errors.emailExists");
+        toast.error(
+          errors.currentPassword ||
+            t(emailTaken ? "pages.dash.userConfig.errors.emailExists" : "pages.dash.userConfig.errors.updateFailed"),
+        );
       }
     }
   } catch (error) {

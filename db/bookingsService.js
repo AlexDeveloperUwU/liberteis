@@ -4,13 +4,86 @@ import { logger } from "../utils/logger.js";
 import ErrorManager from "../errors/errorManager.js";
 import crypto from "crypto";
 
+let bookingLock = Promise.resolve();
+
+/**
+ * Serializes booking writes so the availability check and the insert can't interleave across concurrent requests.
+ * ponytail: in-process only; use a DB-level lock if the app ever runs as more than one instance.
+ * @param {() => Promise<object>} task - The booking operation to run.
+ * @returns {Promise<object>} The task's result.
+ */
+function withBookingLock(task) {
+  const run = bookingLock.then(task, task);
+  bookingLock = run.catch(() => {});
+  return run;
+}
+
+/**
+ * Parses a booking date into a UTC instant. Strings with an offset or `Z` are taken as sent; strings without one
+ * ("2027-03-10 10:00:00", "2027-03-10") are taken as UTC. Clients should send `Date.toISOString()`.
+ * @param {string} value - The raw date.
+ * @returns {Date|null} The instant, or null when the date is invalid or outside the DATETIME range.
+ */
+function normalizeBookingDate(value) {
+  const raw = /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value;
+  const hasOffset = /(Z|[+-]\d{2}:?\d{2})$/i.test(raw);
+  const date = new Date(hasOffset ? raw : `${raw.replace(" ", "T")}Z`);
+  if (Number.isNaN(date.getTime()) || date.getUTCFullYear() < 1970 || date.getUTCFullYear() > 9999) return null;
+  return date;
+}
+
+/**
+ * Whether `timeZone` is a valid IANA timezone name.
+ * @param {string} timeZone
+ * @returns {boolean}
+ */
+function isValidTimeZone(timeZone) {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Converts a wall-clock time in an IANA timezone to the UTC instant it denotes (DST-aware).
+ * @param {number} year
+ * @param {number} month - 0-based.
+ * @param {number} day
+ * @param {number} hours
+ * @param {number} minutes
+ * @param {string} timeZone - IANA timezone name.
+ * @returns {Date}
+ */
+function zonedTimeToUtc(year, month, day, hours, minutes, timeZone) {
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+  });
+  const offsetAt = (ts) => {
+    const p = Object.fromEntries(formatter.formatToParts(ts).map((part) => [part.type, Number(part.value)]));
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - ts;
+  };
+  const wall = Date.UTC(year, month, day, hours, minutes);
+  return new Date(wall - offsetAt(wall - offsetAt(wall)));
+}
+
 /**
  * Adds a booking to the database.
  * Supports single booking and recurring bookings.
  * @param {object} booking - The booking object to add.
  * @returns {Promise<object>} The result of the operation or an error message.
  */
-export async function addBooking(booking) {
+export const addBooking = (booking) => withBookingLock(() => addBookingUnlocked(booking));
+
+async function addBookingUnlocked(booking) {
   if (!booking) {
     return ErrorManager.returnError("invalidParameters");
   }
@@ -29,26 +102,40 @@ export async function addBooking(booking) {
     }
 
     groupId = crypto.randomUUID();
-    const startDate = new Date(booking.recurrence.startDate);
-    const endDate = new Date(booking.recurrence.endDate);
+    const timeZone = booking.recurrence.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const dateParts = (value) => /^(\d{4})-(\d{2})-(\d{2})/.exec(value)?.slice(1).map(Number);
+    const start = dateParts(booking.recurrence.startDate);
+    const end = dateParts(booking.recurrence.endDate);
+    if (!isValidTimeZone(timeZone) || !start || !end) {
+      return ErrorManager.returnError("invalidParameters", "Invalid recurrence dates or timezone");
+    }
+    const startDay = Date.UTC(start[0], start[1] - 1, start[2]);
+    const endDay = Date.UTC(end[0], end[1] - 1, end[2]);
     const daysConfig = booking.recurrence.days || [];
 
-    for (let dt = new Date(startDate); dt <= endDate; dt.setDate(dt.getDate() + 1)) {
-      const jsDay = dt.getDay();
+    if (!(endDay - startDay <= 366 * 24 * 60 * 60 * 1000)) {
+      return ErrorManager.returnError("invalidParameters", "Recurrence range too long or invalid");
+    }
 
-      const dayConfig = daysConfig.find((d) => parseInt(d.day) === jsDay);
+    for (let dayMs = startDay; dayMs <= endDay; dayMs += 24 * 60 * 60 * 1000) {
+      const day = new Date(dayMs);
+      const dayConfig = daysConfig.find((d) => parseInt(d.day) === day.getUTCDay());
 
       if (dayConfig && dayConfig.time) {
-        const [hours, minutes] = dayConfig.time.split(":");
-        const bookingDate = new Date(dt);
-        bookingDate.setHours(hours, minutes, 0, 0);
-
+        const [hours, minutes] = dayConfig.time.split(":").map(Number);
         const newBooking = {
           eventId: booking.eventId,
           space: booking.space,
           info: booking.info,
           bookedBy: booking.bookedBy,
-          bookingDate: toMySQLDateTime(bookingDate),
+          bookingDate: zonedTimeToUtc(
+            day.getUTCFullYear(),
+            day.getUTCMonth(),
+            day.getUTCDate(),
+            hours,
+            minutes,
+            timeZone,
+          ),
           id: await id.generateId("booking"),
           deleted: false,
           groupId: groupId,
@@ -64,9 +151,18 @@ export async function addBooking(booking) {
     if (!booking.bookingDate) {
       return ErrorManager.returnError("invalidParameters", "Missing booking date");
     }
+    const normalizedDate = normalizeBookingDate(booking.bookingDate);
+    if (!normalizedDate) {
+      return ErrorManager.returnError("invalidParameters", "Invalid booking date");
+    }
+    booking.bookingDate = normalizedDate;
     booking.id = await id.generateId("booking");
     booking.deleted = false;
     bookingsToSave.push(booking);
+  }
+
+  if (bookingsToSave.some((b) => new Date(b.bookingDate) < new Date())) {
+    return ErrorManager.returnError("bookingInPast");
   }
 
   for (const b of bookingsToSave) {
@@ -77,9 +173,7 @@ export async function addBooking(booking) {
   }
 
   try {
-    for (const b of bookingsToSave) {
-      await dbc.dbSaveData("bookings", b);
-    }
+    await dbc.dbSaveData("bookings", bookingsToSave);
     return ErrorManager.returnSuccess(201, "Booking(s) created successfully", {
       code: 201,
       count: bookingsToSave.length,
@@ -98,7 +192,10 @@ export async function addBooking(booking) {
  * @param {string} [scope='single'] - 'single' or 'group'.
  * @returns {Promise<object>} The result of the operation or an error message.
  */
-export async function updateBooking(id, booking, scope = "single") {
+export const updateBooking = (id, booking, scope = "single") =>
+  withBookingLock(() => updateBookingUnlocked(id, booking, scope));
+
+async function updateBookingUnlocked(id, booking, scope) {
   if (!id || !booking) {
     return ErrorManager.returnError("invalidParameters");
   }
@@ -109,6 +206,17 @@ export async function updateBooking(id, booking, scope = "single") {
       return ErrorManager.returnError("bookingNotFound");
     }
     const existingBooking = existingBookingResult.data;
+
+    if (booking.bookingDate) {
+      booking.bookingDate = normalizeBookingDate(booking.bookingDate);
+      if (!booking.bookingDate) {
+        return ErrorManager.returnError("invalidParameters", "Invalid booking date");
+      }
+      const movedDate = new Date(booking.bookingDate).getTime() !== new Date(existingBooking.bookingDate).getTime();
+      if (movedDate && new Date(booking.bookingDate) < new Date()) {
+        return ErrorManager.returnError("bookingInPast");
+      }
+    }
 
     const eventId = booking.eventId || existingBooking.eventId;
     const space = booking.space || existingBooking.space;
@@ -176,7 +284,10 @@ export async function updateBooking(id, booking, scope = "single") {
  * @param {string} [scope='single'] - 'single' or 'group'.
  * @returns {Promise<object>} The result of the operation or an error message.
  */
-export async function changeBookingStatus(id, scope = "single") {
+export const changeBookingStatus = (id, scope = "single") =>
+  withBookingLock(() => changeBookingStatusUnlocked(id, scope));
+
+async function changeBookingStatusUnlocked(id, scope) {
   if (!id) {
     return ErrorManager.returnError("invalidParameters");
   }
@@ -188,8 +299,22 @@ export async function changeBookingStatus(id, scope = "single") {
     }
     const existingBooking = existingBookingResult.data;
     const newStatus = !existingBooking.deleted;
+    const isGroup = scope === "group" && existingBooking.groupId;
 
-    if (scope === "group" && existingBooking.groupId) {
+    if (!newStatus) {
+      const toRestore = isGroup
+        ? await dbc.dbGetWhere("bookings", [{ field: "groupId", operator: "=", value: existingBooking.groupId }])
+        : [existingBooking];
+      for (const b of toRestore) {
+        if (!b.deleted) continue;
+        const availability = await checkSpaceAvailability(b.space, b.bookingDate, b.eventId, b.id);
+        if (!availability.success) {
+          return availability;
+        }
+      }
+    }
+
+    if (isGroup) {
       await dbc.dbUpdateWhere("bookings", [{ field: "groupId", operator: "=", value: existingBooking.groupId }], {
         deleted: newStatus,
       });
@@ -399,28 +524,31 @@ function buildBookingConditions(status, userId, filters) {
   }
 
   if (filters.startDate) {
-    conditions.push({ field: "bookingDate", operator: ">=", value: filters.startDate });
+    conditions.push({ field: "bookingDate", operator: ">=", value: new Date(filters.startDate) });
   }
   if (filters.endDate) {
-    conditions.push({ field: "bookingDate", operator: "<=", value: filters.endDate });
+    conditions.push({ field: "bookingDate", operator: "<=", value: new Date(filters.endDate) });
+  }
+
+  const monthPattern = /^(0?[1-9]|1[0-2])\/\d{2}$/;
+  if ([filters.startMonth, filters.endMonth].some((m) => m && !monthPattern.test(m))) {
+    return null;
   }
 
   if (!filters.startDate && !filters.endDate && (filters.startMonth || filters.endMonth)) {
-    let startDateMonth = null;
-    let endDateMonth = null;
+    const timeZone = filters.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!isValidTimeZone(timeZone)) {
+      return null;
+    }
+    const monthStart = (value, monthOffset) => {
+      const [month, year] = value.split("/").map(Number);
+      return zonedTimeToUtc(2000 + year, month - 1 + monthOffset, 1, 0, 0, timeZone);
+    };
     if (filters.startMonth) {
-      const [sm, sy] = filters.startMonth.split("/");
-      startDateMonth = new Date(Number(`20${sy.length === 2 ? sy : "0" + sy}`), Number(sm) - 1, 1, 0, 0, 0, 0);
+      conditions.push({ field: "bookingDate", operator: ">=", value: monthStart(filters.startMonth, 0) });
     }
     if (filters.endMonth) {
-      const [em, ey] = filters.endMonth.split("/");
-      endDateMonth = new Date(Number(`20${ey.length === 2 ? ey : "0" + ey}`), Number(em), 0, 23, 59, 59, 999);
-    }
-    if (startDateMonth) {
-      conditions.push({ field: "bookingDate", operator: ">=", value: startDateMonth.toISOString() });
-    }
-    if (endDateMonth) {
-      conditions.push({ field: "bookingDate", operator: "<=", value: endDateMonth.toISOString() });
+      conditions.push({ field: "bookingDate", operator: "<", value: monthStart(filters.endMonth, 1) });
     }
   }
 
@@ -664,6 +792,14 @@ export async function validateSpaceForEvent(eventId, spaceId) {
       return ErrorManager.returnError("eventNotFound");
     }
     const event = eventResult[0];
+    if (event.deleted) {
+      return ErrorManager.returnError("eventNotFound");
+    }
+
+    const spaceResult = await dbc.dbGetOne("spaces", spaceId);
+    if (spaceResult.length === 0 || spaceResult[0].deleted) {
+      return ErrorManager.returnError("spaceNotFound");
+    }
 
     const categoryResult = await dbc.dbGetOne("categories", event.category);
     if (categoryResult.length === 0) {
@@ -710,9 +846,13 @@ export async function checkSpaceAvailability(spaceId, bookingDate, eventId, excl
     const startTime = new Date(bookingDate);
     const endTime = new Date(startTime.getTime() + duration * 60000);
 
+    const dayMs = 24 * 60 * 60 * 1000;
     const conditions = [
       { field: "space", operator: "=", value: spaceId },
       { field: "deleted", operator: "=", value: false },
+      // An event lasts at most 1440 minutes, so only bookings starting within a day before can overlap.
+      { field: "bookingDate", operator: ">", value: new Date(startTime.getTime() - dayMs) },
+      { field: "bookingDate", operator: "<", value: endTime },
     ];
 
     if (excludeBookingId) {
@@ -721,11 +861,16 @@ export async function checkSpaceAvailability(spaceId, bookingDate, eventId, excl
 
     const existingBookings = await dbc.dbGetWhere("bookings", conditions);
 
-    for (const booking of existingBookings) {
-      const existingEventResult = await dbc.dbGetOne("events", booking.eventId);
-      if (existingEventResult.length === 0) continue;
+    const existingEventIds = [...new Set(existingBookings.map((booking) => booking.eventId))];
+    const existingEvents = existingEventIds.length
+      ? await dbc.dbGetWhere("events", { field: "id", operator: "in", value: existingEventIds })
+      : [];
+    const eventsById = new Map(existingEvents.map((existingEvent) => [existingEvent.id, existingEvent]));
 
-      const existingEvent = existingEventResult[0];
+    for (const booking of existingBookings) {
+      const existingEvent = eventsById.get(booking.eventId);
+      if (!existingEvent) continue;
+
       const existingDuration = existingEvent.duration || 30;
 
       const existingStart = new Date(booking.bookingDate);
@@ -794,24 +939,4 @@ export async function getBookingsCount(userId = null, type = null) {
     logger.error(`Error retrieving bookings summary: ${error.message}`);
     return ErrorManager.handleError(error);
   }
-}
-
-/**
- * Helper: format ISO string to MySQL DateTime
- */
-function toMySQLDateTime(date) {
-  const pad = (n) => (n < 10 ? "0" + n : n);
-  return (
-    date.getFullYear() +
-    "-" +
-    pad(date.getMonth() + 1) +
-    "-" +
-    pad(date.getDate()) +
-    " " +
-    pad(date.getHours()) +
-    ":" +
-    pad(date.getMinutes()) +
-    ":" +
-    pad(date.getSeconds())
-  );
 }

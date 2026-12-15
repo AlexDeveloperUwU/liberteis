@@ -11,7 +11,7 @@ import { useAuthStore } from "./stores/authStore";
 
 setUnauthorizedHandler((error) => {
   const url = error.config?.url || "";
-  const isAuthEndpoint = url.includes("/api/auth/login") || url.includes("/api/auth/logout");
+  const isAuthEndpoint = ["/api/auth/login", "/api/auth/logout", "/api/auth/me"].some((path) => url.includes(path));
   const wasLoggedIn = Boolean(localStorage.getItem("auth_user"));
 
   if (!isAuthEndpoint && wasLoggedIn) {

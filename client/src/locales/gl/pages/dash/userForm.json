@@ -75,7 +75,7 @@
     "emailInvalid": "Por favor, introduce un correo electrónico válido",
     "typeRequired": "O tipo de usuario é obrigatorio",
     "emailExists": "O correo electrónico xa existe no sistema",
-    "passwordLength": "O contrasinal debe ter polo menos 6 caracteres",
+    "passwordLength": "O contrasinal debe ter polo menos 8 caracteres",
     "loadingUser": "Erro ao cargar os datos do usuario",
     "noResponse": "Non hai resposta do servidor. Por favor, comprobe a súa conexión",
     "requestSetup": "Erro ao configurar a solicitude. Por favor, inténteo de novo",

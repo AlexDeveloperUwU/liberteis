@@ -188,7 +188,7 @@ api.get("/count", async (req, res) => {
  * @param {object} res - Express response object.
  * @returns {object} JSON with status code and events data.
  */
-api.get("/category", async (req, res) => {
+api.get("/category", requireAuth, async (req, res) => {
   try {
     const query = parseQuery(categoryIdQuerySchema, req.query);
     if (!query) {
@@ -199,6 +199,9 @@ api.get("/category", async (req, res) => {
 
     const include = includeInactive === "true";
     const result = await events.getEventsByCategory(categoryId, include);
+    if (result.success && req._reqUser.type === "normalUser") {
+      result.data = result.data.filter((event) => event.createdBy === req._reqUser.id);
+    }
     return res.status(result.code).json(result);
   } catch (error) {
     logger.error(`Error in /api/events/category [GET]: ${error.message}`);

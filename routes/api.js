@@ -9,6 +9,7 @@ import authApi from "./api/authApi.js";
 import utilsApi from "./api/utilsApi.js";
 import * as dbc from "../db/dbController.js";
 import { logger } from "../utils/logger.js";
+import ErrorManager from "../errors/errorManager.js";
 
 /**
  * Main router for all API routes.
@@ -101,3 +102,27 @@ apiRouter.use("/auth", authApi);
  * @see {@link utilsApi}
  */
 apiRouter.use("/utils", utilsApi);
+
+/**
+ * Responds with the standard JSON 404 for unknown API routes instead of falling through to the SPA's index.html.
+ */
+apiRouter.use((req, res) => {
+  const response = ErrorManager.returnError("routeNotFound");
+  res.status(response.code).json(response);
+});
+
+/**
+ * Turns errors thrown by middleware (malformed JSON, multer's upload filter and size limit) into the standard JSON
+ * error shape instead of Express's default HTML error page. Mounted on the app after the API router.
+ * @type {import('express').ErrorRequestHandler}
+ */
+export const apiErrorHandler = (err, req, res, next) => {
+  logger.error(`Unhandled API error on ${req.method} ${req.originalUrl}: ${err.message}`);
+  const clientError =
+    err.name === "MulterError" ||
+    err.type === "entity.parse.failed" ||
+    err.status === 400 ||
+    err.message === "Solo se permiten archivos de imagen";
+  const response = ErrorManager.returnError(clientError ? "invalidParameters" : "unknownError");
+  res.status(response.code).json(response);
+};

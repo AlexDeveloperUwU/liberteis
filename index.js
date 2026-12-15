@@ -20,7 +20,8 @@ async function main() {
 
   const { dbCreateTables } = await import("./db/dbController.js");
   const { migrateLegacyEncryptedConfig } = await import("./db/configService.js");
-  const apiRouter = (await import("./routes/api.js")).default;
+  const { startMailQueue } = await import("./utils/mailer.js");
+  const { default: apiRouter, apiErrorHandler } = await import("./routes/api.js");
 
   const app = e();
 
@@ -38,9 +39,9 @@ async function main() {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-        imgSrc: ["'self'", "data:"],
+        imgSrc: ["'self'", "data:", "blob:"],
         fontSrc: ["'self'", "data:", "https://fonts.gstatic.com"],
-        connectSrc: ["'self'"],
+        connectSrc: ["'self'", "https://api.pwnedpasswords.com"],
         objectSrc: ["'none'"],
         frameAncestors: ["'none'"],
         baseUri: ["'self'"],
@@ -89,9 +90,10 @@ async function main() {
   app.use("/", e.static(path.join(__dirname, "views")));
   app.use("/uploads", e.static(path.join(__dirname, "data", "uploads")));
 
-  dbCreateTables().then(migrateLegacyEncryptedConfig);
+  dbCreateTables().then(migrateLegacyEncryptedConfig).then(startMailQueue);
 
   app.use("/api", apiRouter);
+  app.use("/api", apiErrorHandler);
 
   app.get("/*splat", (req, res) => {
     res.sendFile(path.join(__dirname, "views", "index.html"));
