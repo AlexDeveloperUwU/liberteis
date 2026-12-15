@@ -772,12 +772,12 @@ onUnmounted(() => {
 }
 
 .dark .today-cell {
-  background-color: var(--primary-500/30) !important;
+  background-color: color-mix(in srgb, var(--primary-500) 30%, transparent) !important;
   box-shadow: inset 0 0 0 1px var(--primary-400) !important;
 }
 
 .weekend {
-  background-color: var(--background-100/80);
+  background-color: color-mix(in srgb, var(--background-100) 80%, transparent);
 }
 
 .min-h-\[\100px\] {

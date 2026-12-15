@@ -45,6 +45,7 @@ const dbPool = mysql.createPool({
   password: envConfig.MYSQL_PASSWORD,
   database: envConfig.MYSQL_DATABASE,
   timezone: "Z",
+  allowPublicKeyRetrieval: true,
 
   /**
    * Maps tinyint(1) to boolean.
