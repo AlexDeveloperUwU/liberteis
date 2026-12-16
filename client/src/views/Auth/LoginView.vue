@@ -184,7 +184,8 @@ const handleLogin = async () => {
       throw new Error("Login failed");
     }
   } catch {
-    toast.error(t("pages.auth.login.errorMessage"), t("pages.auth.login.errorTitle"));
+    const serverError = authStore.lastLoginError;
+    toast.error(serverError ? t(serverError) : t("pages.auth.login.errorMessage"), t("pages.auth.login.errorTitle"));
   } finally {
     loading.value = false;
   }

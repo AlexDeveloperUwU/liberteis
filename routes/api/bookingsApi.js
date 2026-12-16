@@ -185,7 +185,7 @@ api.get("/count", async (req, res) => {
     if (!query) {
       return res.status(400).json(ErrorManager.returnError("invalidParameters"));
     }
-    const { userId } = query;
+    const userId = req._reqUser?.type === "normalUser" ? req._reqUser.id : query.userId;
     const { type } = req.query;
     const result = await bookings.getBookingsCount(userId, type);
     return res.status(result.code).json(result);

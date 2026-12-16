@@ -358,7 +358,7 @@ const getCreatedByName = (createdById) => {
 
 const loadUsers = async () => {
   try {
-    const response = await http.get("/api/users", { params: { status: "active" } });
+    const response = await http.get("/api/users", { params: { status: "all" } });
     if (response.data.success) {
       allUsers.value = response.data.data;
     }

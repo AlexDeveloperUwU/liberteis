@@ -661,7 +661,7 @@ const formatDuration = (minutes) => {
 const formatBookingDate = (dateString) => {
   if (!dateString) return "";
   const date = new Date(dateString);
-  return date.toLocaleString();
+  return date.toLocaleString(locale.value);
 };
 
 const validateFormField = (field, value) => {

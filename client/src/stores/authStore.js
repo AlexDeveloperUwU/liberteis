@@ -6,6 +6,7 @@ export const useAuthStore = defineStore("auth", {
     user: JSON.parse(localStorage.getItem("auth_user")) || null,
     userVerified: false,
     lastUpdateStatus: null,
+    lastLoginError: null,
   }),
   getters: {
     userType: (state) => state.user?.type || null,
@@ -14,6 +15,7 @@ export const useAuthStore = defineStore("auth", {
   },
   actions: {
     async login(email, password) {
+      this.lastLoginError = null;
       try {
         const response = await http.post("/api/auth/login", { email, password });
         if (response.data.success) {
@@ -25,6 +27,7 @@ export const useAuthStore = defineStore("auth", {
         return false;
       } catch (error) {
         console.error("Login error:", error);
+        if (error.response?.status !== 401) this.lastLoginError = error.response?.data?.message || null;
         return false;
       }
     },

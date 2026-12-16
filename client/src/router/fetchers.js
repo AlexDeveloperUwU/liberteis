@@ -1,5 +1,8 @@
 import http from "@/utils/http";
 
+const NOT_FOUND = { name: "error", params: { code: "404" } };
+const isNotFound = (result) => (result.reason ?? result)?.response?.status === 404;
+
 /**
  * Maps a booking row enriched by GET /api/bookings/dashboard (eventTitle, spaceName,
  * bookedByName, ...) to the calendar-event shape used by the dashboard and the info screen.
@@ -151,6 +154,7 @@ export const loadUserEditData = async (to) => {
       errorMessage: !userResponse.data.success ? userResponse.data.message : null,
     };
   } catch (error) {
+    if (isNotFound(error)) return NOT_FOUND;
     console.error("Error fetching user data:", error.message || error);
     to.meta.initialData = {
       user: null,
@@ -252,6 +256,7 @@ export const loadSpaceEditData = async (to) => {
       errorMessage: !spaceResponse.data.success ? spaceResponse.data.message : null,
     };
   } catch (error) {
+    if (isNotFound(error)) return NOT_FOUND;
     console.error("Error fetching space data:", error.message || error);
     to.meta.initialData = {
       space: null,
@@ -331,6 +336,8 @@ export const loadCategoryEditData = async (to) => {
       http.get(`/api/categories?id=${categoryId}&includeInactive=true`),
       http.get("/api/spaces"),
     ]);
+
+    if (isNotFound(categoryResponse)) return NOT_FOUND;
 
     const category =
       categoryResponse.status === "fulfilled" && categoryResponse.value.data.success
@@ -476,6 +483,8 @@ export const loadEventEditData = async (to) => {
       http.get("/api/categories"),
     ]);
 
+    if (isNotFound(eventResponse)) return NOT_FOUND;
+
     const event =
       eventResponse.status === "fulfilled" && eventResponse.value.data.success ? eventResponse.value.data.data : null;
 
@@ -618,6 +627,8 @@ export const loadBookingEditData = async (to) => {
       http.get(`/api/bookings?id=${bookingId}&includeInactive=true`),
       http.get("/api/events"),
     ]);
+
+    if (isNotFound(bookingResponse)) return NOT_FOUND;
 
     const booking =
       bookingResponse.status === "fulfilled" && bookingResponse.value.data.success

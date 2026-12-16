@@ -297,35 +297,37 @@ export async function getEventsByCategory(categoryId, includeInactive = false) {
 /**
  * Gets a event count summary.
  * @param {string} [type="null"] - Status of events to count ("all", "active", "inactive").
+ * @param {string} [userId=null] - Optional creator ID to count only that user's events.
  * @return {Promise<Object>} Summary of events count by status.
  */
-export async function getEventsCount(type = "null") {
+export async function getEventsCount(type = "null", userId = null) {
   try {
+    const own = userId ? [{ field: "createdBy", operator: "=", value: userId }] : [];
     let resultData;
     switch (type) {
       case "all": {
-        resultData = await dbc.dbGetAll("events");
+        resultData = await dbc.dbGetWhere("events", own);
         break;
       }
 
       case "active": {
-        const activeFilters = [{ field: "deleted", operator: "=", value: false }];
+        const activeFilters = [{ field: "deleted", operator: "=", value: false }, ...own];
         const activeEvents = await dbc.dbGetWhere("events", activeFilters);
         resultData = { active: activeEvents.length };
         break;
       }
       case "inactive": {
-        const inactiveFilters = [{ field: "deleted", operator: "=", value: true }];
+        const inactiveFilters = [{ field: "deleted", operator: "=", value: true }, ...own];
         const inactiveEvents = await dbc.dbGetWhere("events", inactiveFilters);
         resultData = { inactive: inactiveEvents.length };
         break;
       }
 
       case "null": {
-        const totalEvents = await dbc.dbGetAll("events");
-        const activeFilters = [{ field: "deleted", operator: "=", value: false }];
+        const totalEvents = await dbc.dbGetWhere("events", own);
+        const activeFilters = [{ field: "deleted", operator: "=", value: false }, ...own];
         const activeEvents = await dbc.dbGetWhere("events", activeFilters);
-        const inactiveFilters = [{ field: "deleted", operator: "=", value: true }];
+        const inactiveFilters = [{ field: "deleted", operator: "=", value: true }, ...own];
         const inactiveEvents = await dbc.dbGetWhere("events", inactiveFilters);
         resultData = {
           total: totalEvents.length,
