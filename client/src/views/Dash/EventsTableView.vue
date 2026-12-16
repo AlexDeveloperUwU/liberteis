@@ -65,6 +65,7 @@
 
 <script setup>
 import { useI18n } from "vue-i18n";
+import { useAuthStore } from "@/stores/authStore";
 import { ref, computed, onMounted, watch } from "vue";
 import { useRoute } from "vue-router";
 import http from "@/utils/http";
@@ -80,6 +81,7 @@ import DataTable from "@/components/data/DataTable.vue";
 import DsPill from "@/components/core/DsPill.vue";
 import DsPagination from "@/components/navigation/DsPagination.vue";
 
+const authStore = useAuthStore();
 const { t } = useI18n();
 const route = useRoute();
 
@@ -352,12 +354,12 @@ const getCreatedByName = (createdById) => {
   }
 
   const user = allUsers.value.find((u) => u.id === createdById);
-  return user ? user.name : createdById;
+  return user ? user.name : createdById === authStore.userId ? authStore.user.name : createdById;
 };
 
 const loadUsers = async () => {
   try {
-    const response = await http.get("/api/users", { params: { status: "active" } });
+    const response = await http.get("/api/users", { params: { status: "all" } });
     if (response.data.success) {
       allUsers.value = response.data.data;
     }

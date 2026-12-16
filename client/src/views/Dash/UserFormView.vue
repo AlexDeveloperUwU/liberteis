@@ -363,7 +363,7 @@ const permissions = computed(() => ({
 }));
 
 const currentDate = computed(() => {
-  return new Date().toLocaleDateString();
+  return new Date().toLocaleDateString(locale.value);
 });
 
 const getInitials = (name) => {
@@ -629,6 +629,6 @@ function formatDate(dateStr) {
   if (!dateStr) return "";
   const d = new Date(dateStr);
   if (isNaN(d)) return dateStr;
-  return d.toLocaleString();
+  return d.toLocaleString(locale.value);
 }
 </script>

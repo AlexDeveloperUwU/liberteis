@@ -38,7 +38,11 @@
         </template>
         <template #cell-actions="{ row }">
           <div class="flex items-center gap-2">
-            <DsPill as="button" icon="pencil" @click="$router.push({ name: 'dashUsersEdit', params: { id: row.id } })">
+            <DsPill
+              v-if="!isAdminAccount(row) || row.id === authStore.userId"
+              as="button"
+              icon="pencil"
+              @click="$router.push({ name: 'dashUsersEdit', params: { id: row.id } })">
               {{ t("pages.dash.users.actions.edit") }}
             </DsPill>
             <DsPill
@@ -79,7 +83,7 @@ import DsPill from "@/components/core/DsPill.vue";
 import StatusDot from "@/components/core/StatusDot.vue";
 import DsPagination from "@/components/navigation/DsPagination.vue";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const route = useRoute();
 const authStore = useAuthStore();
 const searchTerm = ref("");
@@ -153,7 +157,7 @@ const textIncludes = (text, searchTerm) => {
 };
 
 const formatLastLogin = (user) =>
-  user.lastLogin ? new Date(user.lastLogin).toLocaleString() : t("pages.dash.users.table.neverLogged");
+  user.lastLogin ? new Date(user.lastLogin).toLocaleString(locale.value) : t("pages.dash.users.table.neverLogged");
 
 const filteredUsers = computed(() => {
   let result = users.value;

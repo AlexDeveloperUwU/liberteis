@@ -73,6 +73,7 @@
 
 <script setup>
 import { useI18n } from "vue-i18n";
+import { useAuthStore } from "@/stores/authStore";
 import { ref, computed, onMounted, watch } from "vue";
 import { useRoute } from "vue-router";
 import http from "@/utils/http";
@@ -88,6 +89,7 @@ import DataTable from "@/components/data/DataTable.vue";
 import DsPill from "@/components/core/DsPill.vue";
 import DsPagination from "@/components/navigation/DsPagination.vue";
 
+const authStore = useAuthStore();
 const { t, locale } = useI18n();
 const route = useRoute();
 
@@ -200,7 +202,7 @@ const getSpaceName = (spaceId) => {
 
 const getBookedByName = (userId) => {
   const user = allUsers.value.find((u) => u.id === userId);
-  return user ? user.name : userId;
+  return user ? user.name : userId === authStore.userId ? authStore.user.name : userId;
 };
 
 const filteredBookings = computed(() => {
@@ -300,7 +302,7 @@ const loadSpacesInfo = (spacesList) => {
 
 const loadUsers = async () => {
   try {
-    const response = await http.get("/api/users", { params: { status: "active" } });
+    const response = await http.get("/api/users", { params: { status: "all" } });
     if (response.data.success) {
       allUsers.value = response.data.data;
     }

@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.13.2] - 2026-12-16
+
+### Changed
+
+- Dates in the user, booking and user-table views follow the app language instead of the browser locale.
+- Login shows the server's message for disabled accounts and rate-limit lockouts instead of "Invalid email or password".
+- The user list no longer offers Edit on the bootstrap admin to other users.
+
+### Fixed
+
+- Opening the edit page of a booking, event, category, space or user that does not exist showed an empty form; it now goes to the 404 page.
+- `GET /api/bookings/count` and `GET /api/events/count` returned system-wide totals to normal users, who only see their own items; they now count only their own.
+- "Created by" and "Booked by" showed raw IDs for normal users and deactivated users; names are now resolved.
+
 ## [2.13.1] - 2026-12-15
 
 ### Changed

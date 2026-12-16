@@ -169,7 +169,8 @@ api.patch("/toggle", requireAuth, async (req, res) => {
 api.get("/count", async (req, res) => {
   try {
     const { type } = req.query;
-    const result = await events.getEventsCount(type);
+    const userId = req._reqUser?.type === "normalUser" ? req._reqUser.id : null;
+    const result = await events.getEventsCount(type, userId);
     return res.status(result.code).json(result);
   } catch (error) {
     logger.error(`Error in /api/events/count: ${error.message}`);
