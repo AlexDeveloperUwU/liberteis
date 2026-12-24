@@ -204,29 +204,18 @@ export async function getCategoriesCount(type = "null") {
       }
 
       case "active": {
-        const activeFilters = [{ field: "deleted", operator: "=", value: false }];
-        const activeCategories = await dbc.dbGetWhere("categories", activeFilters);
-        resultData = { active: activeCategories.length };
+        const { active } = await dbc.dbCountByStatus("categories");
+        resultData = { active };
         break;
       }
       case "inactive": {
-        const inactiveFilters = [{ field: "deleted", operator: "=", value: true }];
-        const inactiveCategories = await dbc.dbGetWhere("categories", inactiveFilters);
-        resultData = { inactive: inactiveCategories.length };
+        const { inactive } = await dbc.dbCountByStatus("categories");
+        resultData = { inactive };
         break;
       }
 
       case "null": {
-        const totalCategories = await dbc.dbGetAll("categories");
-        const activeFilters = [{ field: "deleted", operator: "=", value: false }];
-        const activeCategories = await dbc.dbGetWhere("categories", activeFilters);
-        const inactiveFilters = [{ field: "deleted", operator: "=", value: true }];
-        const inactiveCategories = await dbc.dbGetWhere("categories", inactiveFilters);
-        resultData = {
-          total: totalCategories.length,
-          active: activeCategories.length,
-          inactive: inactiveCategories.length,
-        };
+        resultData = await dbc.dbCountByStatus("categories");
         break;
       }
       default:

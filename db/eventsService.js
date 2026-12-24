@@ -311,29 +311,18 @@ export async function getEventsCount(type = "null", userId = null) {
       }
 
       case "active": {
-        const activeFilters = [{ field: "deleted", operator: "=", value: false }, ...own];
-        const activeEvents = await dbc.dbGetWhere("events", activeFilters);
-        resultData = { active: activeEvents.length };
+        const { active } = await dbc.dbCountByStatus("events", own);
+        resultData = { active };
         break;
       }
       case "inactive": {
-        const inactiveFilters = [{ field: "deleted", operator: "=", value: true }, ...own];
-        const inactiveEvents = await dbc.dbGetWhere("events", inactiveFilters);
-        resultData = { inactive: inactiveEvents.length };
+        const { inactive } = await dbc.dbCountByStatus("events", own);
+        resultData = { inactive };
         break;
       }
 
       case "null": {
-        const totalEvents = await dbc.dbGetWhere("events", own);
-        const activeFilters = [{ field: "deleted", operator: "=", value: false }, ...own];
-        const activeEvents = await dbc.dbGetWhere("events", activeFilters);
-        const inactiveFilters = [{ field: "deleted", operator: "=", value: true }, ...own];
-        const inactiveEvents = await dbc.dbGetWhere("events", inactiveFilters);
-        resultData = {
-          total: totalEvents.length,
-          active: activeEvents.length,
-          inactive: inactiveEvents.length,
-        };
+        resultData = await dbc.dbCountByStatus("events", own);
         break;
       }
       default:

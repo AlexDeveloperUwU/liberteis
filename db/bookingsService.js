@@ -904,30 +904,26 @@ export async function getBookingsCount(userId = null, type = null) {
 
     switch (type) {
       case "all": {
-        const total = await dbc.dbGetWhere("bookings", baseFilters);
-        resultData = { total: total.length };
+        const { total } = await dbc.dbCount("bookings", baseFilters);
+        resultData = { total };
         break;
       }
       case "done": {
         const doneFilters = [...baseFilters, { field: "bookingDate", operator: "<", value: currentDate }];
-        const hechos = await dbc.dbGetWhere("bookings", doneFilters);
-        resultData = { done: hechos.length };
+        resultData = { done: (await dbc.dbCount("bookings", doneFilters)).total };
         break;
       }
       case "pending": {
         const pendingFilters = [...baseFilters, { field: "bookingDate", operator: ">", value: currentDate }];
-        const porHacer = await dbc.dbGetWhere("bookings", pendingFilters);
-        resultData = { toDo: porHacer.length };
+        resultData = { toDo: (await dbc.dbCount("bookings", pendingFilters)).total };
         break;
       }
       case null: {
-        const all = await dbc.dbGetWhere("bookings", baseFilters);
-        const now = Date.now();
-        resultData = {
-          total: all.length,
-          done: all.filter((b) => new Date(b.bookingDate).getTime() < now).length,
-          todo: all.filter((b) => new Date(b.bookingDate).getTime() > now).length,
-        };
+        const now = new Date();
+        resultData = await dbc.dbCount("bookings", baseFilters, {
+          done: { field: "bookingDate", operator: "<", value: now },
+          todo: { field: "bookingDate", operator: ">", value: now },
+        });
         break;
       }
       default:

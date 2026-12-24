@@ -599,33 +599,21 @@ export async function getUsersCount(type = null) {
 
     switch (type) {
       case "all": {
-        const total = await dbc.dbGetAll("users");
-        resultData = { totales: total.length };
+        resultData = { totales: (await dbc.dbCount("users")).total };
         break;
       }
       case "active": {
-        const activeFilters = [{ field: "deleted", operator: "=", value: false }];
-        const activos = await dbc.dbGetWhere("users", activeFilters);
-        resultData = { activos: activos.length };
+        const { active } = await dbc.dbCountByStatus("users");
+        resultData = { activos: active };
         break;
       }
       case "inactive": {
-        const inactiveFilters = [{ field: "deleted", operator: "=", value: true }];
-        const inactivos = await dbc.dbGetWhere("users", inactiveFilters);
-        resultData = { inactivos: inactivos.length };
+        const { inactive } = await dbc.dbCountByStatus("users");
+        resultData = { inactivos: inactive };
         break;
       }
       case null: {
-        const total = await dbc.dbGetAll("users");
-        const activeFilters = [{ field: "deleted", operator: "=", value: false }];
-        const activos = await dbc.dbGetWhere("users", activeFilters);
-        const inactiveFilters = [{ field: "deleted", operator: "=", value: true }];
-        const inactivos = await dbc.dbGetWhere("users", inactiveFilters);
-        resultData = {
-          total: total.length,
-          active: activos.length,
-          inactive: inactivos.length,
-        };
+        resultData = await dbc.dbCountByStatus("users");
         break;
       }
       default:
