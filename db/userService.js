@@ -46,7 +46,7 @@ export async function addUser(user) {
     user.lang = "gl";
   }
   user.id = await id.generateId("user");
-  user.hashedPassword = ds.encryptPass(user.password);
+  user.hashedPassword = await ds.encryptPass(user.password);
   const tempPassword = user.password;
   delete user.password;
   user.lastLogin = undefined;
@@ -154,7 +154,7 @@ async function isLastActiveAdmin(user) {
  */
 export async function verifyUserPassword(id, password) {
   const [user] = await dbc.dbGetOne("users", id);
-  return Boolean(user && password && ds.validatePass(password, user.hashedPassword));
+  return Boolean(user && password && (await ds.validatePass(password, user.hashedPassword)));
 }
 
 /**
@@ -239,7 +239,7 @@ export async function updateUserPassword(id, pass, invalidateOtherSessions = tru
     return ErrorManager.returnError("invalidParameters");
   }
 
-  const updateData = { hashedPassword: ds.encryptPass(pass) };
+  const updateData = { hashedPassword: await ds.encryptPass(pass) };
 
   try {
     const userResult = await dbc.dbGetOne("users", id);
