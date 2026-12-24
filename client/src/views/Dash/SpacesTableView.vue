@@ -290,13 +290,14 @@ const isSystemSpace = (space) => {
   return space.createdBy === "System";
 };
 
+const userNames = computed(() => new Map(allUsers.value.map((user) => [user.id, user.name])));
+
 const getCreatedByName = (createdById) => {
   if (createdById === "System") {
     return "Sistema";
   }
 
-  const user = allUsers.value.find((u) => u.id === createdById);
-  return user ? user.name : createdById;
+  return userNames.value.get(createdById) ?? createdById;
 };
 
 const refreshMetrics = async () => {

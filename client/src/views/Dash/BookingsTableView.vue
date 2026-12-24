@@ -200,10 +200,10 @@ const getSpaceName = (spaceId) => {
   return spaceId;
 };
 
-const getBookedByName = (userId) => {
-  const user = allUsers.value.find((u) => u.id === userId);
-  return user ? user.name : userId === authStore.userId ? authStore.user.name : userId;
-};
+const userNames = computed(() => new Map(allUsers.value.map((user) => [user.id, user.name])));
+
+const getBookedByName = (userId) =>
+  userNames.value.get(userId) ?? (userId === authStore.userId ? authStore.user.name : userId);
 
 const filteredBookings = computed(() => {
   let result = bookings.value;
