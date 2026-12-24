@@ -402,6 +402,18 @@ async function api() {
       }
       results[name] = result;
     }
+    if (only.test("during logins")) {
+      // How long other users wait while several people sign in at once.
+      const times = [];
+      let signingIn = true;
+      const email = JSON.stringify({ email: "manager@perf.local", password: PASSWORD });
+      const logins = Array.from({ length: 5 }, async () => {
+        for (let i = 0; i < 5; i++) await send("POST", "/api/auth/login", { body: email, type: "application/json" });
+      });
+      Promise.all(logins).then(() => (signingIn = false));
+      while (signingIn) times.push((await send("GET", "/api/auth/me", { cookie: cookies.normal })).ms);
+      results["during logins GET /api/auth/me"] = { p50: quantile(times, 0.5), p95: quantile(times, 0.95) };
+    }
     results.server = { startupMs: server.startupMs, rssAfterLoadMb: server.rssMb() };
   } finally {
     await server.stop();
