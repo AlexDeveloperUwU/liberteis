@@ -567,12 +567,11 @@ const formatDate = (date) => {
   return `${weekday}, ${date.getDate()} de ${month.toLowerCase()}`;
 };
 
+const timeFormatter = computed(() => new Intl.DateTimeFormat(locale.value, { hour: "2-digit", minute: "2-digit" }));
+
 const formatTime = (dateStr) => {
   const date = new Date(dateStr);
-  return date.toLocaleTimeString(locale.value, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return Number.isNaN(date.getTime()) ? "Invalid Date" : timeFormatter.value.format(date);
 };
 
 const detectMobile = () => {
