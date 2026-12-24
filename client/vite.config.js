@@ -31,8 +31,21 @@ const compressAssets = () => ({
   },
 });
 
+// Every page needs the Galician messages (default and fallback language), so the HTML already asks for them.
+const preloadMessages = () => ({
+  name: "preload-messages",
+  apply: "build",
+  transformIndexHtml: {
+    order: "post",
+    handler: (html, { bundle }) =>
+      Object.keys(bundle)
+        .filter((file) => /assets\/(gl|messages)-.*\.js$/.test(file))
+        .map((file) => ({ tag: "link", attrs: { rel: "modulepreload", crossorigin: true, href: `/${file}` } })),
+  },
+});
+
 export default defineConfig({
-  plugins: [vue(), tailwindcss(), compressAssets()],
+  plugins: [vue(), tailwindcss(), compressAssets(), preloadMessages()],
   server: {
     proxy: {
       "/api": {
