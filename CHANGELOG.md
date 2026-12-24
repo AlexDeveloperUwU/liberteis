@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Performance work only: pages look and behave the same, and API responses, permissions and stored data don't change.
+Mostly performance work: pages look and behave the same, and API responses, permissions and stored data don't change.
 
 ### Added
 
@@ -30,6 +30,7 @@ Performance work only: pages look and behave the same, and API responses, permis
 ### Fixed
 
 - Every visit to the home page kept the previous one and its bookings in memory until the tab was closed.
+- With `NODE_ENV=production` behind a reverse proxy (such as Caddy), signing in succeeded but the session cookie was never sent.
 
 ## [2.13.2] - 2026-12-16
 
