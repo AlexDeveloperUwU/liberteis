@@ -455,7 +455,7 @@ async function startFontServer() {
       const ua =
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
       const url = css ? `https://fonts.googleapis.com/${resource}` : `https://fonts.gstatic.com/${resource}`;
-      execFileSync("curl", ["-sSf", "--compressed", "-A", ua, "-o", file, url]);
+      fs.writeFileSync(file, execFileSync("curl", ["-sSf", "--compressed", "-A", ua, url], { maxBuffer: 1e8 }));
     }
     const gzip = css ? { "content-encoding": "gzip" } : {};
     res.writeHead(200, { "content-type": css ? "text/css" : "font/woff2", "access-control-allow-origin": "*", "cache-control": css ? "private, max-age=86400" : "public, max-age=31536000", ...gzip }); // prettier-ignore
