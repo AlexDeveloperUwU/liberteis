@@ -583,6 +583,7 @@ async function ui() {
       ["bookings sort by user", "/dash/bookings", (p) => p.locator("thead button").nth(4).click()],
       ["bookings next page", "/dash/bookings", (p) => p.locator("nav button, main button:has(svg.lucide-chevron-right)").last().click()], // prettier-ignore
       ["bookings filter all", "/dash/bookings", async (p) => { await p.locator("main button[aria-haspopup=listbox]").click(); await p.locator("[role=option]").nth(2).click(); }], // prettier-ignore
+      ["events filter all", "/dash/events", async (p) => { await p.locator("main button[aria-haspopup=listbox]").click(); await p.locator("[role=option]").nth(2).click(); }], // prettier-ignore
       ["events search", "/dash/events", (p) => p.locator("main input").first().fill("poesía")],
       ["events sort by creator", "/dash/events", (p) => p.locator("thead button").nth(5).click()],
       ["events sort by category", "/dash/events", (p) => p.locator("thead button").nth(4).click()],
@@ -596,11 +597,16 @@ async function ui() {
       ["navigate to events", "/dash/home", (p) => p.locator("aside a[href='/dash/events'], a[href='/dash/events']").first().click()], // prettier-ignore
       ["navigate to bookings", "/dash/home", (p) => p.locator("a[href='/dash/bookings']").first().click()],
     ];
-    for (const [name, url, act] of steps) {
+    // The steps that wait for the server are also measured on a slow network.
+    const slowSteps = steps
+      .filter(([name]) => /next month|filter all|pick event|navigate/.test(name))
+      .map(([name, url, act]) => [`slow ${name}`, url, act, SLOW]);
+    for (const [name, url, act, network] of [...steps, ...slowSteps]) {
       if (!only.test(name)) continue;
       const { context, page, cdp, net, settle } = await open("admin");
       await page.goto(BASE + url);
       await settle();
+      if (network) await cdp.send("Network.emulateNetworkConditions", network);
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
       Object.assign(net, { requests: 0, bytes: 0 });
       const start = await page.evaluate(() => {
