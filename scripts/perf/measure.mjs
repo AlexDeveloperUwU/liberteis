@@ -445,21 +445,28 @@ async function startFontServer() {
     fs.mkdirSync(dir, { recursive: true });
     execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", cert, "-days", "365", "-subj", "/CN=fonts"], { stdio: "ignore" }); // prettier-ignore
   }
-  const handler = (req, res) => {
-    // Only the two hosts the page uses: the address to download from must never come from the request.
-    const css = req.headers.host === "fonts.googleapis.com";
-    if (!css && req.headers.host !== "fonts.gstatic.com") return res.writeHead(404).end();
-    const resource = req.url.replace(/^\/+/, "");
-    const file = path.join(dir, crypto.createHash("sha1").update(req.headers.host + req.url).digest("hex")); // prettier-ignore
+  /** Returns the local copy of a file, which is downloaded the first time. */
+  const load = (url) => {
+    const file = path.join(dir, crypto.createHash("sha1").update(url).digest("hex"));
     if (!fs.existsSync(file)) {
       const ua =
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
-      const url = css ? `https://fonts.googleapis.com/${resource}` : `https://fonts.gstatic.com/${resource}`;
       fs.writeFileSync(file, execFileSync("curl", ["-sSf", "--compressed", "-A", ua, url], { maxBuffer: 1e8 }));
     }
+    return fs.readFileSync(file);
+  };
+  // Only the stylesheet of the page and the fonts in it are served: no address to download comes from a request.
+  const html = fs.readFileSync(path.join(APP, "views/index.html"), "utf8");
+  const cssUrl = html.match(/https:\/\/fonts\.googleapis\.com\/css2[^"]+/)[0].replaceAll("&amp;", "&");
+  const fontUrls = load(cssUrl).toString().match(/https:\/\/fonts\.gstatic\.com\/[^)]+/g); // prettier-ignore
+  const known = new Map([cssUrl, ...fontUrls].map((url) => [url, url]));
+  const handler = (req, res) => {
+    const url = known.get(`https://${req.headers.host}${req.url}`);
+    if (!url) return res.writeHead(404).end();
+    const css = url === cssUrl;
     const gzip = css ? { "content-encoding": "gzip" } : {};
     res.writeHead(200, { "content-type": css ? "text/css" : "font/woff2", "access-control-allow-origin": "*", "cache-control": css ? "private, max-age=86400" : "public, max-age=31536000", ...gzip }); // prettier-ignore
-    res.end(css ? require("node:zlib").gzipSync(fs.readFileSync(file)) : fs.readFileSync(file));
+    res.end(css ? require("node:zlib").gzipSync(load(url)) : load(url));
   };
   const server = https.createServer({ key: fs.readFileSync(key), cert: fs.readFileSync(cert) }, handler);
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
