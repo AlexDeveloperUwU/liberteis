@@ -55,8 +55,12 @@ async function main() {
   app.use(logs.httpLogger);
 
   // Public files don't depend on the user, so they are served before the session is loaded from the database.
+  // The URL of a built asset (content hash) or an uploaded image (unique name) never gets other content, so browsers
+  // can keep them without asking again.
+  const immutable = { immutable: true, maxAge: "1y" };
+  app.use("/assets", e.static(path.join(__dirname, "views", "assets"), immutable));
   app.use("/", e.static(path.join(__dirname, "views")));
-  app.use("/uploads", e.static(path.join(__dirname, "data", "uploads")));
+  app.use("/uploads", e.static(path.join(__dirname, "data", "uploads"), immutable));
 
   const sessionOptions = {
     host: process.env.MYSQL_HOST,
