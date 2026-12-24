@@ -6,6 +6,7 @@ import * as logs from "./utils/logger.js";
 import session from "express-session";
 import MySQLStoreFactory from "express-mysql-session";
 import { getKey } from "./utils/secretKey.js";
+import { precompressed } from "./utils/precompressed.js";
 
 /**
  * Bootstraps and starts the Express application.
@@ -58,7 +59,8 @@ async function main() {
   // The URL of a built asset (content hash) or an uploaded image (unique name) never gets other content, so browsers
   // can keep them without asking again.
   const immutable = { immutable: true, maxAge: "1y" };
-  app.use("/assets", e.static(path.join(__dirname, "views", "assets"), immutable));
+  const assets = path.join(__dirname, "views", "assets");
+  app.use("/assets", precompressed(assets), e.static(assets, immutable));
   app.use("/", e.static(path.join(__dirname, "views")));
   app.use("/uploads", e.static(path.join(__dirname, "data", "uploads"), immutable));
 
