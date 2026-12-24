@@ -113,6 +113,7 @@ async function addBookingUnlocked(booking) {
   if (!spaceValidation.success) {
     return spaceValidation;
   }
+  booking.eventId = spaceValidation.data.eventId;
 
   let bookingsToSave = [];
   let groupId = null;
@@ -251,6 +252,7 @@ async function updateBookingUnlocked(id, booking, scope) {
       if (!spaceValidation.success) {
         return spaceValidation;
       }
+      if (booking.eventId) booking.eventId = spaceValidation.data.eventId;
     }
 
     if (scope === "group" && existingBooking.groupId) {
@@ -835,7 +837,7 @@ export async function validateSpaceForEvent(eventId, spaceId) {
       return ErrorManager.returnError("spaceNotInCategory");
     }
 
-    return ErrorManager.returnSuccess(200, "Space validation successful", { valid: true });
+    return ErrorManager.returnSuccess(200, "Space validation successful", { valid: true, eventId: event.id });
   } catch (error) {
     logger.error(`Error validating space for event: ${error.message}`);
     return ErrorManager.handleError(error);
@@ -894,15 +896,16 @@ async function checkSlotsAvailability(slots) {
       const existingEvents = existingEventIds.length
         ? await dbc.dbGetWhere("events", { field: "id", operator: "in", value: existingEventIds })
         : [];
-      const eventsById = new Map(existingEvents.map((event) => [event.id, event]));
+      // MySQL ignores the case of the IDs, and bookings may have been saved with another one than their event.
+      const eventsById = new Map(existingEvents.map((event) => [event.id.toLowerCase(), event]));
 
       existingBySpace.set(
         space,
         existingBookings
-          .filter((booking) => eventsById.has(booking.eventId))
+          .filter((booking) => eventsById.has(booking.eventId.toLowerCase()))
           .map((booking) => {
             const start = booking.bookingDate.getTime();
-            return { id: booking.id, start, end: start + durationMs(eventsById.get(booking.eventId)) };
+            return { id: booking.id, start, end: start + durationMs(eventsById.get(booking.eventId.toLowerCase())) };
           }),
       );
     }
