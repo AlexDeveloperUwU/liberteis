@@ -47,6 +47,16 @@ export default defineConfig({
     host: true,
     allowedHosts: ["localhost", "wsl", "f03ab6969888cb.lhr.life"],
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // Components used by several pages go in one file: a page used to wait for up to a dozen small ones.
+          groups: [{ name: "ui", test: /src[\\/](components|composables)[\\/]/, minShareCount: 2 }],
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
