@@ -708,15 +708,14 @@ const navigateToBookingForm = (date) => {
   });
 };
 
+// Subscribing during setup, not after an await, is what lets Pinia unsubscribe when the page is left.
+configStore.$subscribe(updateWeekendsVisibility);
+
 onMounted(async () => {
   window.addEventListener("resize", detectMobile);
 
   await configStore.loadAllConfigs();
   updateWeekendsVisibility();
-
-  configStore.$subscribe(() => {
-    updateWeekendsVisibility();
-  });
 
   await loadBookings();
 });
