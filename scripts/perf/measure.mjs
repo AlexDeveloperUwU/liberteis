@@ -576,11 +576,13 @@ async function ui() {
       ["home list view", "/dash/home", (p) => p.locator("button[aria-label]:has(svg.lucide-list)").first().click()],
       ["home open booking", "/dash/home", (p) => p.locator("[data-booking-id]").first().click()],
       ["bookings search", "/dash/bookings", (p) => p.locator("main input").first().fill("poesía")],
+      ["bookings type search", "/dash/bookings", (p) => p.locator("main input").first().pressSequentially("poesía 12", { delay: 60 })], // prettier-ignore
       ["bookings sort", "/dash/bookings", (p) => p.locator("thead button").nth(1).click()],
       ["bookings sort by user", "/dash/bookings", (p) => p.locator("thead button").nth(4).click()],
       ["bookings next page", "/dash/bookings", (p) => p.locator("nav button, main button:has(svg.lucide-chevron-right)").last().click()], // prettier-ignore
       ["bookings filter all", "/dash/bookings", async (p) => { await p.locator("main button[aria-haspopup=listbox]").click(); await p.locator("[role=option]").nth(2).click(); }], // prettier-ignore
       ["events search", "/dash/events", (p) => p.locator("main input").first().fill("poesía")],
+      ["events sort by creator", "/dash/events", (p) => p.locator("thead button").nth(5).click()],
       ["events sort by category", "/dash/events", (p) => p.locator("thead button").nth(4).click()],
       [
         "booking form open events",
