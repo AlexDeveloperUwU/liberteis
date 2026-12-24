@@ -50,6 +50,14 @@ async function main() {
     }),
   );
 
+  app.use(helmet.originAgentCluster());
+  app.use(helmet.referrerPolicy({ policy: "no-referrer" }));
+  app.use(logs.httpLogger);
+
+  // Public files don't depend on the user, so they are served before the session is loaded from the database.
+  app.use("/", e.static(path.join(__dirname, "views")));
+  app.use("/uploads", e.static(path.join(__dirname, "data", "uploads")));
+
   const sessionOptions = {
     host: process.env.MYSQL_HOST,
     port: "3306",
@@ -82,14 +90,8 @@ async function main() {
     }),
   );
 
-  app.use(helmet.originAgentCluster());
-  app.use(helmet.referrerPolicy({ policy: "no-referrer" }));
-  app.use(logs.httpLogger);
   app.use(e.json({ limit: "15mb" }));
   app.use(e.urlencoded({ extended: true, limit: "15mb" }));
-
-  app.use("/", e.static(path.join(__dirname, "views")));
-  app.use("/uploads", e.static(path.join(__dirname, "data", "uploads")));
 
   dbCreateTables().then(migrateLegacyEncryptedConfig).then(startMailQueue);
 
