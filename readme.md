@@ -22,3 +22,9 @@ Segundo año de desarrollo: 11/09/2024 - 23/06/2025 => Aproximadamente 195h acom
 ## Autor
 
 - [@AlexDeveloperUwU](https://www.github.com/AlexDeveloperUwU)
+
+---
+
+<a href="https://github.com/AlexDeveloperUwU#ai-usage"><img src="https://raw.githubusercontent.com/AlexDeveloperUwU/alexdeveloperuwu/main/assets/ai/co-created.svg" alt="AI usage: Co-created" width="360"/></a>
+
+AI produced a large share of this project, under my direction and review. / La IA produjo una gran parte de este proyecto, bajo mi dirección y revisión.
