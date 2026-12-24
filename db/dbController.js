@@ -414,6 +414,25 @@ export async function dbGetWhere(table, conditions) {
   return await query.orderBy("id").execute();
 }
 
+const jsonDate = (column) => sql`DATE_FORMAT(${sql.ref(column)}, '%Y-%m-%dT%H:%i:%s.000Z')`.as(column);
+
+/**
+ * Gets the bookings that meet certain conditions, ordered by ID, with their dates already written as JSON.
+ * @async
+ * @param {Array} [conditions] - Conditions to filter the bookings.
+ * @returns {Promise<Array>} - Returns the bookings that meet the conditions.
+ */
+export async function dbGetBookingsJson(conditions = []) {
+  let query = db
+    .selectFrom("bookings")
+    .select(["id", "eventId", "space", jsonDate("bookingDate"), "bookedBy", jsonDate("bookedDate"), "info", "status"])
+    .select(["deleted", "groupId"]);
+  conditions.forEach(({ field, operator, value }) => {
+    query = query.where(field, operator, value);
+  });
+  return await query.orderBy("id").execute();
+}
+
 /**
  * Counts the records of a table that meet certain conditions, without reading them.
  * @async

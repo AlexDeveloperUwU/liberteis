@@ -497,18 +497,15 @@ export async function getBookingByEventAndDate(eventId, bookingDate, includeInac
  * @param {string} status - ("all", "active", "inactive").
  * @param {string|null} userId - Optional user ID to filter by.
  * @param {object} filters - Optional filters: { startMonth, endMonth, startDate, endDate }.
- * @returns {object|null} { conditions, getAll } or null if the status is invalid.
+ * @returns {object|null} { conditions } or null if the status is invalid.
  */
 function buildBookingConditions(status, userId, filters) {
   let conditions = [];
-  let getAll = false;
 
   switch (status) {
     case "all":
       if (userId) {
         conditions = [{ field: "bookedBy", operator: "=", value: userId }];
-      } else {
-        getAll = true;
       }
       break;
     case "active":
@@ -556,7 +553,7 @@ function buildBookingConditions(status, userId, filters) {
     }
   }
 
-  return { conditions, getAll };
+  return { conditions };
 }
 
 export async function getBookings(status = "active", userId = null, filters = {}) {
@@ -568,11 +565,7 @@ export async function getBookings(status = "active", userId = null, filters = {}
       return ErrorManager.returnError("invalidParameters");
     }
 
-    if (built.getAll && built.conditions.length === 0) {
-      result = await dbc.dbGetAll("bookings");
-    } else {
-      result = await dbc.dbGetWhere("bookings", built.conditions);
-    }
+    result = await dbc.dbGetBookingsJson(built.conditions);
 
     if (result.length === 0) {
       return ErrorManager.returnSuccess(200, "No bookings found", []);
@@ -606,12 +599,7 @@ export async function getBookingsJoined(status = "active", userId = null, filter
     // The metrics count every booking, not only the ones returned, so they are counted at the same time.
     const metricsRequest = getBookingsCount(userId, null);
 
-    let bookingRows;
-    if (built.getAll && built.conditions.length === 0) {
-      bookingRows = await dbc.dbGetAll("bookings");
-    } else {
-      bookingRows = await dbc.dbGetWhere("bookings", built.conditions);
-    }
+    const bookingRows = await dbc.dbGetBookingsJson(built.conditions);
 
     const activeBookings = bookingRows.filter((b) => !b.deleted && b.isActive !== false);
 
