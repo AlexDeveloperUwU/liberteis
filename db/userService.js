@@ -560,28 +560,19 @@ export async function getUsers(status = "active") {
   try {
     switch (status) {
       case "all":
-        result = await dbc.dbGetAll("users");
+        result = await dbc.dbGetList("users");
         break;
       case "active":
-        result = await dbc.dbGetWhere("users", {
-          field: "deleted",
-          operator: "=",
-          value: false,
-        });
+        result = await dbc.dbGetList("users", [{ field: "deleted", operator: "=", value: false }]);
         break;
       case "inactive":
-        result = await dbc.dbGetWhere("users", {
-          field: "deleted",
-          operator: "=",
-          value: true,
-        });
+        result = await dbc.dbGetList("users", [{ field: "deleted", operator: "=", value: true }]);
         break;
       default:
         return ErrorManager.returnError("invalidParameters");
     }
 
-    const usersWithoutPassword = result.map(({ hashedPassword, ...user }) => user);
-    return ErrorManager.returnSuccess(200, "Users retrieved successfully", usersWithoutPassword);
+    return ErrorManager.returnSuccess(200, "Users retrieved successfully", result);
   } catch (error) {
     logger.error(`Error retrieving users from the database: ${error.message}`);
     return ErrorManager.handleError(error);
