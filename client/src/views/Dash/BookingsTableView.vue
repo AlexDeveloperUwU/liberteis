@@ -152,24 +152,23 @@ const normalizeString = (str) => {
     : "";
 };
 
-const textIncludes = (text, searchTerm) => {
-  if (!text) return false;
-
-  const normalizedText = normalizeString(text);
-  const normalizedTerm = normalizeString(searchTerm);
-
-  const searchWords = normalizedTerm.split(/\s+/).filter((word) => word.length > 0);
-
-  if (searchWords.length === 0) return false;
-
-  return searchWords.every((word) => normalizedText.includes(word));
-};
+const dateFormatter = computed(
+  () =>
+    new Intl.DateTimeFormat(locale.value, {
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      second: "numeric",
+    }),
+);
 
 const formatBookingDate = (dateString) => {
   if (!dateString) return "";
   const date = new Date(dateString);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString(locale.value);
+  return dateFormatter.value.format(date);
 };
 
 const getEventName = (eventId) => {
@@ -205,64 +204,71 @@ const userNames = computed(() => new Map(allUsers.value.map((user) => [user.id, 
 const getBookedByName = (userId) =>
   userNames.value.get(userId) ?? (userId === authStore.userId ? authStore.user.name : userId);
 
+// The texts that are unique to each booking, normalized. Kept between keystrokes.
+const searchRows = computed(() =>
+  bookings.value.map((booking) => ({
+    booking,
+    eventId: booking.eventId,
+    space: booking.space,
+    bookedBy: booking.bookedBy,
+    texts: [normalizeString(booking.id?.toString()), normalizeString(formatBookingDate(booking.bookingDate))],
+  })),
+);
+
+const searchBookings = (term) => {
+  const words = normalizeString(term)
+    .split(/\s+/)
+    .filter((word) => word.length > 0);
+
+  const matches = (text) => words.length > 0 && words.every((word) => text.includes(word));
+
+  // Many bookings share the same event, space and user, so each name is checked once per search.
+  const nameMatcher = (getName) => {
+    const results = new Map();
+    return (id) => {
+      if (!results.has(id)) results.set(id, matches(normalizeString(getName(id))));
+      return results.get(id);
+    };
+  };
+  const eventMatches = nameMatcher(getEventName);
+  const spaceMatches = nameMatcher(getSpaceName);
+  const userMatches = nameMatcher(getBookedByName);
+
+  return searchRows.value
+    .filter(
+      (row) =>
+        row.texts.some(matches) || eventMatches(row.eventId) || spaceMatches(row.space) || userMatches(row.bookedBy),
+    )
+    .map((row) => row.booking);
+};
+
+const sortKeys = {
+  id: (booking) => booking.id,
+  event: (booking) => getEventName(booking.eventId)?.toLowerCase() || "",
+  space: (booking) => getSpaceName(booking.space)?.toLowerCase() || "",
+  bookingDate: (booking) => (booking.bookingDate ? new Date(booking.bookingDate).getTime() : 0),
+  bookedBy: (booking) => getBookedByName(booking.bookedBy)?.toLowerCase() || "",
+};
+
 const filteredBookings = computed(() => {
   let result = bookings.value;
 
   if (searchTerm.value.trim()) {
-    result = result.filter((booking) => {
-      const displayValues = {
-        id: booking.id?.toString() || "",
-        event: getEventName(booking.eventId) || "",
-        space: getSpaceName(booking.space) || "",
-        bookingDate: formatBookingDate(booking.bookingDate) || "",
-        bookedBy: getBookedByName(booking.bookedBy) || "",
-      };
-
-      return Object.values(displayValues).some((value) => textIncludes(value, searchTerm.value));
-    });
+    result = searchBookings(searchTerm.value);
   }
 
-  if (sortColumn.value) {
-    result = [...result].sort((a, b) => {
-      let valueA, valueB;
+  const getSortKey = sortKeys[sortColumn.value];
 
-      switch (sortColumn.value) {
-        case "id":
-          valueA = a.id;
-          valueB = b.id;
-          break;
-        case "event":
-          valueA = getEventName(a.eventId)?.toLowerCase() || "";
-          valueB = getEventName(b.eventId)?.toLowerCase() || "";
-          break;
-        case "space":
-          valueA = getSpaceName(a.space)?.toLowerCase() || "";
-          valueB = getSpaceName(b.space)?.toLowerCase() || "";
-          break;
-        case "bookingDate":
-          valueA = a.bookingDate ? new Date(a.bookingDate).getTime() : 0;
-          valueB = b.bookingDate ? new Date(b.bookingDate).getTime() : 0;
-          break;
-        case "bookedBy":
-          valueA = getBookedByName(a.bookedBy)?.toLowerCase() || "";
-          valueB = getBookedByName(b.bookedBy)?.toLowerCase() || "";
-          break;
-        default:
-          return 0;
-      }
+  if (getSortKey) {
+    const direction = sortDirection.value === "asc" ? 1 : -1;
 
-      if (valueA === valueB) {
-        return 0;
-      }
-
-      const direction = sortDirection.value === "asc" ? 1 : -1;
-
-      if (valueA < valueB) {
-        return -1 * direction;
-      } else {
-        return 1 * direction;
-      }
-    });
+    result = result
+      .map((booking) => ({ booking, key: getSortKey(booking) }))
+      .sort((a, b) => {
+        if (a.key === b.key) return 0;
+        return a.key < b.key ? -direction : direction;
+      })
+      .map(({ booking }) => booking);
   }
 
   return result;
