@@ -61,6 +61,8 @@ async function main() {
   const immutable = { immutable: true, maxAge: "1y" };
   const assets = path.join(__dirname, "views", "assets");
   app.use("/assets", precompressed(assets), e.static(assets, immutable));
+  // Without this, a missing file would get the page (index.html) with status 200.
+  app.use("/assets", (req, res) => res.sendStatus(404));
   app.use("/", e.static(path.join(__dirname, "views")));
   app.use("/uploads", e.static(path.join(__dirname, "data", "uploads"), immutable));
 
