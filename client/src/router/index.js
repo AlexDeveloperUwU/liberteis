@@ -243,6 +243,31 @@ const router = createRouter({
   routes,
 });
 
+// vue-router only fetches a view's code after its beforeEnter loader finishes. Starting it earlier lets both download
+// at once; errors are left for the router, which imports the view again.
+const preloadView = (to) => {
+  const loadView = to.matched.at(-1)?.components?.default;
+  if (typeof loadView === "function") loadView().catch(() => {});
+};
+
+/**
+ * Starts downloading the view of the current URL while the session is still being checked. It relies on the user
+ * remembered from the last visit, so it is only a guess: the guard below decides what is actually shown.
+ */
+export const preloadStartView = () => {
+  const { isAuthenticated } = useAuthStore();
+  const to = router.resolve(window.location.pathname);
+  const isPublic = !to.meta.allow || to.meta.allow === "any";
+
+  if (isAuthenticated && (to.path === "/" || to.path.startsWith("/auth"))) {
+    preloadView(router.resolve({ name: "dashHome" }));
+  } else if (!isAuthenticated && !isPublic) {
+    preloadView(router.resolve({ name: "authLogin" }));
+  } else {
+    preloadView(to);
+  }
+};
+
 router.beforeEach(async (to) => {
   const authStore = useAuthStore();
   const requiredPermission = to.meta.allow;
@@ -262,6 +287,7 @@ router.beforeEach(async (to) => {
   }
 
   if (!requiredPermission || requiredPermission === "any") {
+    preloadView(to);
     return true;
   }
 
@@ -276,6 +302,7 @@ router.beforeEach(async (to) => {
     return { name: "error", params: { code: "403" } };
   }
 
+  preloadView(to);
   return true;
 });
 
