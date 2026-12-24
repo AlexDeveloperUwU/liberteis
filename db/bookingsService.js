@@ -136,7 +136,6 @@ async function addBookingUnlocked(booking) {
             minutes,
             timeZone,
           ),
-          id: await id.generateId("booking"),
           deleted: false,
           groupId: groupId,
         };
@@ -147,6 +146,11 @@ async function addBookingUnlocked(booking) {
     if (bookingsToSave.length === 0) {
       return ErrorManager.returnError("invalidParameters", "No bookings generated from recurrence pattern");
     }
+
+    const ids = await id.generateIds("booking", bookingsToSave.length);
+    bookingsToSave.forEach((newBooking, index) => {
+      newBooking.id = ids[index];
+    });
   } else {
     if (!booking.bookingDate) {
       return ErrorManager.returnError("invalidParameters", "Missing booking date");
@@ -165,11 +169,11 @@ async function addBookingUnlocked(booking) {
     return ErrorManager.returnError("bookingInPast");
   }
 
-  for (const b of bookingsToSave) {
-    const availability = await checkSpaceAvailability(b.space, b.bookingDate, b.eventId);
-    if (!availability.success) {
-      return availability;
-    }
+  const availability = await checkSlotsAvailability(
+    bookingsToSave.map(({ space, bookingDate, eventId }) => ({ space, bookingDate, eventId })),
+  );
+  if (!availability.success) {
+    return availability;
   }
 
   try {
@@ -245,12 +249,11 @@ async function updateBookingUnlocked(id, booking, scope) {
           { field: "deleted", operator: "=", value: false },
         ]);
 
-        for (const gb of groupBookings) {
-          const checkDate = gb.bookingDate;
-          const availability = await checkSpaceAvailability(space, checkDate, eventId, gb.id);
-          if (!availability.success) {
-            return availability;
-          }
+        const availability = await checkSlotsAvailability(
+          groupBookings.map(({ id, bookingDate }) => ({ space, bookingDate, eventId, excludeBookingId: id })),
+        );
+        if (!availability.success) {
+          return availability;
         }
       }
 
@@ -263,7 +266,7 @@ async function updateBookingUnlocked(id, booking, scope) {
     } else {
       if (booking.bookingDate || booking.space || booking.eventId) {
         const bookingDate = booking.bookingDate || existingBooking.bookingDate;
-        const availability = await checkSpaceAvailability(space, bookingDate, eventId, id);
+        const availability = await checkSpaceAvailability(space, bookingDate, eventId, existingBooking.id);
         if (!availability.success) {
           return availability;
         }
@@ -305,12 +308,13 @@ async function changeBookingStatusUnlocked(id, scope) {
       const toRestore = isGroup
         ? await dbc.dbGetWhere("bookings", [{ field: "groupId", operator: "=", value: existingBooking.groupId }])
         : [existingBooking];
-      for (const b of toRestore) {
-        if (!b.deleted) continue;
-        const availability = await checkSpaceAvailability(b.space, b.bookingDate, b.eventId, b.id);
-        if (!availability.success) {
-          return availability;
-        }
+      const availability = await checkSlotsAvailability(
+        toRestore
+          .filter((b) => b.deleted)
+          .map(({ id, space, bookingDate, eventId }) => ({ space, bookingDate, eventId, excludeBookingId: id })),
+      );
+      if (!availability.success) {
+        return availability;
       }
     }
 
@@ -835,50 +839,75 @@ export async function validateSpaceForEvent(eventId, spaceId) {
  * @returns {Promise<object>} Availability result.
  */
 export async function checkSpaceAvailability(spaceId, bookingDate, eventId, excludeBookingId = null) {
+  return checkSlotsAvailability([{ space: spaceId, bookingDate, eventId, excludeBookingId }]);
+}
+
+/**
+ * Checks that every slot is free, reading the existing bookings of each space once for all its slots.
+ * @param {{space: string, bookingDate: string|Date, eventId: string, excludeBookingId?: string}[]} slots - Slots to
+ *   check. Each may exclude one existing booking (the one being updated or restored).
+ * @returns {Promise<object>} Availability result: the error of the first slot that has one.
+ */
+async function checkSlotsAvailability(slots) {
   try {
-    const eventResult = await dbc.dbGetOne("events", eventId);
-    if (eventResult.length === 0) {
-      return ErrorManager.returnError("eventNotFound");
-    }
-    const event = eventResult[0];
-    const duration = event.duration || 30;
-
-    const startTime = new Date(bookingDate);
-    const endTime = new Date(startTime.getTime() + duration * 60000);
-
     const dayMs = 24 * 60 * 60 * 1000;
-    const conditions = [
-      { field: "space", operator: "=", value: spaceId },
-      { field: "deleted", operator: "=", value: false },
-      // An event lasts at most 1440 minutes, so only bookings starting within a day before can overlap.
-      { field: "bookingDate", operator: ">", value: new Date(startTime.getTime() - dayMs) },
-      { field: "bookingDate", operator: "<", value: endTime },
-    ];
+    const durationMs = (event) => (event.duration || 30) * 60000;
 
-    if (excludeBookingId) {
-      conditions.push({ field: "id", operator: "!=", value: excludeBookingId });
+    const slotEvents = new Map();
+    for (const eventId of new Set(slots.map((slot) => slot.eventId))) {
+      slotEvents.set(eventId, (await dbc.dbGetOne("events", eventId))[0]);
     }
 
-    const existingBookings = await dbc.dbGetWhere("bookings", conditions);
+    const ranges = slots.map(({ space, bookingDate, eventId, excludeBookingId }) => {
+      const event = slotEvents.get(eventId);
+      const start = new Date(bookingDate).getTime();
+      return { space, event, start, end: event ? start + durationMs(event) : start, excludeBookingId };
+    });
 
-    const existingEventIds = [...new Set(existingBookings.map((booking) => booking.eventId))];
-    const existingEvents = existingEventIds.length
-      ? await dbc.dbGetWhere("events", { field: "id", operator: "in", value: existingEventIds })
-      : [];
-    const eventsById = new Map(existingEvents.map((existingEvent) => [existingEvent.id, existingEvent]));
+    const existingBySpace = new Map();
+    for (const space of new Set(ranges.map((range) => range.space))) {
+      const spaceRanges = ranges.filter((range) => range.space === space);
+      const from = spaceRanges.reduce((min, range) => Math.min(min, range.start), Infinity) - dayMs;
+      const to = spaceRanges.reduce((max, range) => Math.max(max, range.end), -Infinity);
 
-    for (const booking of existingBookings) {
-      const existingEvent = eventsById.get(booking.eventId);
-      if (!existingEvent) continue;
+      const existingBookings = await dbc.dbGetWhere("bookings", [
+        { field: "space", operator: "=", value: space },
+        { field: "deleted", operator: "=", value: false },
+        // An event lasts at most 1440 minutes, so only bookings starting within a day before can overlap.
+        { field: "bookingDate", operator: ">", value: new Date(from) },
+        { field: "bookingDate", operator: "<", value: new Date(to) },
+      ]);
 
-      const existingDuration = existingEvent.duration || 30;
+      const existingEventIds = [...new Set(existingBookings.map((booking) => booking.eventId))];
+      const existingEvents = existingEventIds.length
+        ? await dbc.dbGetWhere("events", { field: "id", operator: "in", value: existingEventIds })
+        : [];
+      const eventsById = new Map(existingEvents.map((event) => [event.id, event]));
 
-      const existingStart = new Date(booking.bookingDate);
-      const existingEnd = new Date(existingStart.getTime() + existingDuration * 60000);
+      existingBySpace.set(
+        space,
+        existingBookings
+          .filter((booking) => eventsById.has(booking.eventId))
+          .map((booking) => {
+            const start = booking.bookingDate.getTime();
+            return { id: booking.id, start, end: start + durationMs(eventsById.get(booking.eventId)) };
+          }),
+      );
+    }
 
-      if (startTime < existingEnd && endTime > existingStart) {
-        return ErrorManager.returnError("spaceNotAvailable");
-      }
+    for (const { space, event, start, end, excludeBookingId } of ranges) {
+      if (!event) return ErrorManager.returnError("eventNotFound");
+
+      const overlaps = existingBySpace
+        .get(space)
+        .some(
+          (existing) =>
+            existing.id !== excludeBookingId &&
+            existing.start > start - dayMs &&
+            start < existing.end &&
+            end > existing.start,
+        );
+      if (overlaps) return ErrorManager.returnError("spaceNotAvailable");
     }
 
     return ErrorManager.returnSuccess(200, "Space is available", { available: true });

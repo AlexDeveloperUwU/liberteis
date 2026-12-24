@@ -333,6 +333,20 @@ export async function dbCheckExistence(table, id) {
 }
 
 /**
+ * Finds which of the given IDs already exist in a table.
+ * @async
+ * @param {string} table - Table name.
+ * @param {string[]} ids - IDs to look for.
+ * @returns {Promise<Set<string>>} - The IDs that exist.
+ */
+export async function dbGetExistingIds(table, ids) {
+  assertValidTable(table);
+  if (ids.length === 0) return new Set();
+  const rows = await db.selectFrom(table).select("id").where("id", "in", ids).execute();
+  return new Set(rows.map((row) => row.id));
+}
+
+/**
  * Gets a record from a table by its ID.
  * @async
  * @param {string} table - Table name.
