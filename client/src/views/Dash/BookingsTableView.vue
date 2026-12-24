@@ -74,7 +74,7 @@
 <script setup>
 import { useI18n } from "vue-i18n";
 import { useAuthStore } from "@/stores/authStore";
-import { ref, computed, onMounted, watch } from "vue";
+import { ref, shallowRef, computed, onMounted, watch } from "vue";
 import { useRoute } from "vue-router";
 import http from "@/utils/http";
 import { useModal } from "@/composables/useModal";
@@ -121,7 +121,8 @@ const metrics = ref({
   todo: 0,
 });
 
-const bookings = ref([]);
+// Replaced, never changed in place: tracking every field of every booking made sorting and searching slow.
+const bookings = shallowRef([]);
 const events = ref({});
 const spaces = ref({});
 const requestedSpaces = new Set();
@@ -436,7 +437,9 @@ const handleBookingStatusToggle = async (booking) => {
                 );
 
                 if (bookingFilter.value === "all") {
-                  booking.deleted = isDeactivating;
+                  bookings.value = bookings.value.map((b) =>
+                    b.id === booking.id ? { ...b, deleted: isDeactivating } : b,
+                  );
                 } else {
                   bookings.value = bookings.value.filter((b) => b.id !== booking.id);
                 }
