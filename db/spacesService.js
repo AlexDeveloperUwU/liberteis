@@ -167,29 +167,18 @@ export async function getSpacesCount(type = "null") {
       }
 
       case "active": {
-        const activeFilters = [{ field: "deleted", operator: "=", value: false }];
-        const activeSpaces = await dbc.dbGetWhere("spaces", activeFilters);
-        resultData = { active: activeSpaces.length };
+        const { active } = await dbc.dbCountByStatus("spaces");
+        resultData = { active };
         break;
       }
       case "inactive": {
-        const inactiveFilters = [{ field: "deleted", operator: "=", value: true }];
-        const inactiveSpaces = await dbc.dbGetWhere("spaces", inactiveFilters);
-        resultData = { inactive: inactiveSpaces.length };
+        const { inactive } = await dbc.dbCountByStatus("spaces");
+        resultData = { inactive };
         break;
       }
 
       case "null": {
-        const totalSpaces = await dbc.dbGetAll("spaces");
-        const activeFilters = [{ field: "deleted", operator: "=", value: false }];
-        const activeSpaces = await dbc.dbGetWhere("spaces", activeFilters);
-        const inactiveFilters = [{ field: "deleted", operator: "=", value: true }];
-        const inactiveSpaces = await dbc.dbGetWhere("spaces", inactiveFilters);
-        resultData = {
-          total: totalSpaces.length,
-          active: activeSpaces.length,
-          inactive: inactiveSpaces.length,
-        };
+        resultData = await dbc.dbCountByStatus("spaces");
         break;
       }
       default:

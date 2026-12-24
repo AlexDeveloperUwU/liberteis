@@ -375,6 +375,44 @@ export async function dbGetWhere(table, conditions) {
 }
 
 /**
+ * Counts the records of a table that meet certain conditions, without reading them.
+ * @async
+ * @param {string} table - Table name.
+ * @param {Array} [conditions] - Conditions to filter the records.
+ * @param {Object<string, Object>} [groups] - Extra counts by name, each with the condition its records must also meet.
+ * @returns {Promise<Object<string, number>>} - The `total` and one number per group.
+ */
+export async function dbCount(table, conditions = [], groups = {}) {
+  assertValidTable(table);
+  let query = db
+    .selectFrom(table)
+    .select((eb) => [
+      eb.fn.countAll().as("total"),
+      ...Object.entries(groups).map(([name, { field, operator, value }]) =>
+        eb.fn.count(eb.case().when(field, operator, value).then(1).end()).as(name),
+      ),
+    ]);
+  conditions.forEach((condition) => {
+    query = query.where(condition.field, condition.operator, condition.value);
+  });
+  return (await query.execute())[0];
+}
+
+/**
+ * Counts all, active and inactive (deleted) records of a table.
+ * @async
+ * @param {string} table - Table name.
+ * @param {Array} [conditions] - Conditions to filter the records.
+ * @returns {Promise<{total: number, active: number, inactive: number}>}
+ */
+export async function dbCountByStatus(table, conditions = []) {
+  return await dbCount(table, conditions, {
+    active: { field: "deleted", operator: "=", value: false },
+    inactive: { field: "deleted", operator: "=", value: true },
+  });
+}
+
+/**
  * Inserts data into a table.
  * @async
  * @param {string} table - Table name.
