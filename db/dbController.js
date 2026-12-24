@@ -283,6 +283,32 @@ export async function dbCreateTables() {
   });
 
   await migrateBookingDatesToUtc();
+  await createBookingIndexes();
+}
+
+/**
+ * Adds the indexes used to find bookings by date and by group, in new and existing installs. It only creates the ones
+ * that are missing. The app works without them, just slower, so a failure doesn't stop the startup.
+ */
+async function createBookingIndexes() {
+  const indexes = {
+    bookings_date_deleted: ["bookingDate", "deleted"],
+    bookings_group: ["groupId"],
+  };
+
+  try {
+    const { rows } = await sql`SELECT DISTINCT INDEX_NAME AS name FROM information_schema.STATISTICS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings'`.execute(db);
+    const existing = new Set(rows.map((row) => row.name));
+
+    for (const [name, columns] of Object.entries(indexes)) {
+      if (existing.has(name)) continue;
+      await db.schema.createIndex(name).on("bookings").columns(columns).execute();
+      logger.info(`Index ${name} created`);
+    }
+  } catch (error) {
+    logger.error(`Error creating the bookings indexes: ${error.message}`);
+  }
 }
 
 /**
@@ -359,18 +385,18 @@ export async function dbGetOne(table, id) {
 }
 
 /**
- * Gets all records from a table.
+ * Gets all records from a table, ordered by ID.
  * @async
  * @param {string} table - Table name.
  * @returns {Promise<Array>} - Returns all records from the table.
  */
 export async function dbGetAll(table) {
   assertValidTable(table);
-  return await db.selectFrom(table).selectAll().execute();
+  return await db.selectFrom(table).selectAll().orderBy("id").execute();
 }
 
 /**
- * Gets records from a table that meet certain conditions.
+ * Gets records from a table that meet certain conditions, ordered by ID.
  * @async
  * @param {string} table - Table name.
  * @param {Array|Object} conditions - Conditions to filter the records.
@@ -385,7 +411,7 @@ export async function dbGetWhere(table, conditions) {
   conditions.forEach((condition) => {
     query = query.where(condition.field, condition.operator, condition.value);
   });
-  return await query.execute();
+  return await query.orderBy("id").execute();
 }
 
 /**
