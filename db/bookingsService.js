@@ -32,6 +32,36 @@ function normalizeBookingDate(value) {
   return date;
 }
 
+const zoneFormatters = new Map();
+const MAX_ZONE_FORMATTERS = 50;
+
+/**
+ * Gets the formatter used to find a timezone's offset. Creating one is slow, and a recurring booking needs it for
+ * every date.
+ * @param {string} timeZone - IANA timezone name.
+ * @returns {Intl.DateTimeFormat}
+ * @throws {RangeError} If the timezone isn't valid.
+ */
+function getZoneFormatter(timeZone) {
+  let formatter = zoneFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      second: "numeric",
+    });
+    // The names come from requests, so the cache is kept small.
+    if (zoneFormatters.size >= MAX_ZONE_FORMATTERS) zoneFormatters.clear();
+    zoneFormatters.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
 /**
  * Whether `timeZone` is a valid IANA timezone name.
  * @param {string} timeZone
@@ -39,7 +69,7 @@ function normalizeBookingDate(value) {
  */
 function isValidTimeZone(timeZone) {
   try {
-    new Intl.DateTimeFormat("en-US", { timeZone });
+    getZoneFormatter(timeZone);
     return true;
   } catch {
     return false;
@@ -57,16 +87,7 @@ function isValidTimeZone(timeZone) {
  * @returns {Date}
  */
 function zonedTimeToUtc(year, month, day, hours, minutes, timeZone) {
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    hour: "numeric",
-    minute: "numeric",
-    second: "numeric",
-  });
+  const formatter = getZoneFormatter(timeZone);
   const offsetAt = (ts) => {
     const p = Object.fromEntries(formatter.formatToParts(ts).map((part) => [part.type, Number(part.value)]));
     return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - ts;
