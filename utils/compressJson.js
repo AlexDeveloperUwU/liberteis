@@ -4,10 +4,10 @@ import { logger } from "./logger.js";
 const MIN_BYTES = 2048;
 const CHUNK_SIZE = 64 * 1024;
 
-// The fastest levels: they already shrink these responses to about an eighth.
+// A balance between slow networks (fewer bytes) and fast ones (less waiting for the server).
 const ENCODERS = {
   br: (content, done) =>
-    brotliCompress(content, { chunkSize: CHUNK_SIZE, params: { [constants.BROTLI_PARAM_QUALITY]: 1 } }, done),
+    brotliCompress(content, { chunkSize: CHUNK_SIZE, params: { [constants.BROTLI_PARAM_QUALITY]: 4 } }, done),
   gzip: (content, done) => gzip(content, { chunkSize: CHUNK_SIZE, level: constants.Z_BEST_SPEED }, done),
 };
 
