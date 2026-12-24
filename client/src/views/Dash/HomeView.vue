@@ -197,7 +197,7 @@
 <script setup>
 import { Calendar, Calendar1, Clock, CalendarX } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
-import { ref, computed, watch, onMounted, onUnmounted } from "vue";
+import { ref, shallowRef, computed, watch, onMounted, onUnmounted } from "vue";
 import { useConfigStore } from "@/stores/configStore";
 import { useRoute } from "vue-router";
 import { useModalStore } from "@/stores/modalStore";
@@ -233,7 +233,7 @@ const metrics = ref({
 });
 const preloadedBookings = initialData.bookings || [];
 
-const events = ref([]);
+const events = shallowRef([]);
 const isLoadingEvents = ref(false);
 const loadingError = ref(null);
 
@@ -370,18 +370,18 @@ const groupedEvents = computed(() => {
     }, {});
 });
 
-const getEventsForDay = (date) => {
-  if (!date || !events.value) return [];
+// Grouped once per load: the calendar asks for the events of every day it shows on each render.
+const eventsByDay = computed(() => {
+  const days = new Map();
+  for (const event of events.value) {
+    const day = new Date(event.start).toDateString();
+    if (!days.has(day)) days.set(day, []);
+    days.get(day).push(event);
+  }
+  return days;
+});
 
-  return events.value.filter((event) => {
-    const eventDate = new Date(event.start);
-    return (
-      eventDate.getDate() === date.getDate() &&
-      eventDate.getMonth() === date.getMonth() &&
-      eventDate.getFullYear() === date.getFullYear()
-    );
-  });
-};
+const getEventsForDay = (date) => eventsByDay.value.get(date?.toDateString()) ?? [];
 
 const isToday = (date) => {
   if (!date) return false;
@@ -567,12 +567,11 @@ const formatDate = (date) => {
   return `${weekday}, ${date.getDate()} de ${month.toLowerCase()}`;
 };
 
+const timeFormatter = computed(() => new Intl.DateTimeFormat(locale.value, { hour: "2-digit", minute: "2-digit" }));
+
 const formatTime = (dateStr) => {
   const date = new Date(dateStr);
-  return date.toLocaleTimeString(locale.value, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return Number.isNaN(date.getTime()) ? "Invalid Date" : timeFormatter.value.format(date);
 };
 
 const detectMobile = () => {
@@ -709,15 +708,14 @@ const navigateToBookingForm = (date) => {
   });
 };
 
+// Subscribing during setup, not after an await, is what lets Pinia unsubscribe when the page is left.
+configStore.$subscribe(updateWeekendsVisibility);
+
 onMounted(async () => {
   window.addEventListener("resize", detectMobile);
 
   await configStore.loadAllConfigs();
   updateWeekendsVisibility();
-
-  configStore.$subscribe(() => {
-    updateWeekendsVisibility();
-  });
 
   await loadBookings();
 });

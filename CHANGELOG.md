@@ -5,6 +5,38 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Mostly performance work: pages look the same, and permissions don't change. The bug fixes are listed under "Fixed".
+
+### Added
+
+- `scripts/perf/measure.mjs`: repeatable measurements of the API, pages, interactions, memory and startup against a throwaway database.
+
+### Changed
+
+- Pages load faster, above all on phones: scripts, styles and JSON are sent compressed, browsers keep built files and uploaded images, each language is one file, the components shared by several pages are one file, and the session, messages, view code and page data download at the same time.
+- Sorting, searching and changing month no longer slow down with many bookings, and long dropdowns open faster.
+- Signing in, creating users and changing passwords no longer make everyone else wait while the password is hashed. The algorithm and its strength are the same.
+- Recurring bookings are checked and created in a few queries instead of several per date.
+- Counts are done by MySQL instead of loading every row, booking lists come with their dates already formatted, and single reads no longer open a transaction.
+- New indexes on `bookings` (`bookings_date_deleted` and `bookings_group`), created at startup if they are missing.
+- Static files are served without loading the session from the database.
+
+### Removed
+
+- The unused tests logger, which started a thread of its own.
+
+### Fixed
+
+- Every visit to the home page kept the previous one and its bookings in memory until the tab was closed.
+- With `NODE_ENV=production` behind a reverse proxy (such as Caddy), signing in succeeded but the session cookie was never sent.
+- Creating, deactivating or reactivating a user returned an error although the change was saved, because the `lucide-static` dependency was missing.
+- A space could be booked twice at the same time when a request sent the event ID in lower case.
+- Dialogs close with Escape, are announced to screen readers, and keep the keyboard focus inside while open.
+- `/api` responses no longer send `X-Powered-By`.
+- Missing files under `/assets` return a 404 instead of the page with status 200.
+
 ## [2.13.2] - 2026-12-16
 
 ### Changed

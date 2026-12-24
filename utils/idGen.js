@@ -1,6 +1,21 @@
 import * as dbc from "../db/dbController.js";
 
+/**
+ * Generates one unused ID for a record of the given type.
+ * @param {string} type - Record type.
+ * @returns {Promise<string>}
+ */
 export async function generateId(type) {
+  return (await generateIds(type, 1))[0];
+}
+
+/**
+ * Generates several different unused IDs for records of the given type, checking them all at once.
+ * @param {string} type - Record type.
+ * @param {number} count - How many IDs to generate.
+ * @returns {Promise<string[]>}
+ */
+export async function generateIds(type, count) {
   const typeToLetterMap = {
     event: "E",
     user: "U",
@@ -26,12 +41,20 @@ export async function generateId(type) {
     throw new Error(`Invalid type: ${type}`);
   }
 
-  let uniqueId;
-  do {
-    uniqueId = generateCombination(letter);
-  } while (await dbc.dbCheckExistence(typeToTableMap[type], uniqueId));
+  const ids = new Set();
+  while (ids.size < count) {
+    const candidates = new Set();
+    while (ids.size + candidates.size < count) {
+      const candidate = generateCombination(letter);
+      if (!ids.has(candidate)) candidates.add(candidate);
+    }
+    const taken = await dbc.dbGetExistingIds(typeToTableMap[type], [...candidates]);
+    candidates.forEach((candidate) => {
+      if (!taken.has(candidate)) ids.add(candidate);
+    });
+  }
 
-  return uniqueId;
+  return [...ids];
 }
 
 function generateCombination(letter) {

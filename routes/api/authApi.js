@@ -15,7 +15,7 @@ import {
 } from "./schemas.js";
 
 /** Hashed against when the email is unknown, so unknown and wrong-password logins take the same time. */
-const DUMMY_HASH = encryptPass("timing-equalizer");
+const DUMMY_HASH = await encryptPass("timing-equalizer");
 
 /**
  * Express router for authentication related endpoints.
@@ -117,7 +117,7 @@ api.post("/login", loginRateLimiter, async (req, res) => {
 
     const userResult = await users.getUserByEmail(email);
     if (!userResult.success) {
-      validatePass(password, DUMMY_HASH);
+      await validatePass(password, DUMMY_HASH);
       return res.status(401).json(ErrorManager.returnError("invalidParameters"));
     }
 
@@ -125,7 +125,7 @@ api.post("/login", loginRateLimiter, async (req, res) => {
     if (user.deleted) {
       return res.status(403).json(ErrorManager.returnError("userDisabled"));
     }
-    const isPasswordValid = validatePass(password, user.hashedPassword);
+    const isPasswordValid = await validatePass(password, user.hashedPassword);
     if (!isPasswordValid) {
       return res.status(401).json(ErrorManager.returnError("invalidParameters"));
     }

@@ -6,6 +6,7 @@ import * as logs from "./utils/logger.js";
 import session from "express-session";
 import MySQLStoreFactory from "express-mysql-session";
 import { getKey } from "./utils/secretKey.js";
+import { precompressed } from "./utils/precompressed.js";
 
 /**
  * Bootstraps and starts the Express application.
@@ -50,6 +51,21 @@ async function main() {
     }),
   );
 
+  app.use(helmet.originAgentCluster());
+  app.use(helmet.referrerPolicy({ policy: "no-referrer" }));
+  app.use(logs.httpLogger);
+
+  // Public files don't depend on the user, so they are served before the session is loaded from the database.
+  // The URL of a built asset (content hash) or an uploaded image (unique name) never gets other content, so browsers
+  // can keep them without asking again.
+  const immutable = { immutable: true, maxAge: "1y" };
+  const assets = path.join(__dirname, "views", "assets");
+  app.use("/assets", precompressed(assets), e.static(assets, immutable));
+  // Without this, a missing file would get the page (index.html) with status 200.
+  app.use("/assets", (req, res) => res.sendStatus(404));
+  app.use("/", e.static(path.join(__dirname, "views")));
+  app.use("/uploads", e.static(path.join(__dirname, "data", "uploads"), immutable));
+
   const sessionOptions = {
     host: process.env.MYSQL_HOST,
     port: "3306",
@@ -78,18 +94,13 @@ async function main() {
         httpOnly: true,
         sameSite: "lax",
       },
-      proxy: false,
+      // No `proxy` option: the session then follows "trust proxy", so it knows that a request that reached the reverse
+      // proxy over HTTPS is secure. With `proxy: false` the secure cookie was never sent.
     }),
   );
 
-  app.use(helmet.originAgentCluster());
-  app.use(helmet.referrerPolicy({ policy: "no-referrer" }));
-  app.use(logs.httpLogger);
   app.use(e.json({ limit: "15mb" }));
   app.use(e.urlencoded({ extended: true, limit: "15mb" }));
-
-  app.use("/", e.static(path.join(__dirname, "views")));
-  app.use("/uploads", e.static(path.join(__dirname, "data", "uploads")));
 
   dbCreateTables().then(migrateLegacyEncryptedConfig).then(startMailQueue);
 

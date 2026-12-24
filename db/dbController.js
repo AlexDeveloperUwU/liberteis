@@ -283,6 +283,32 @@ export async function dbCreateTables() {
   });
 
   await migrateBookingDatesToUtc();
+  await createBookingIndexes();
+}
+
+/**
+ * Adds the indexes used to find bookings by date and by group, in new and existing installs. It only creates the ones
+ * that are missing. The app works without them, just slower, so a failure doesn't stop the startup.
+ */
+async function createBookingIndexes() {
+  const indexes = {
+    bookings_date_deleted: ["bookingDate", "deleted"],
+    bookings_group: ["groupId"],
+  };
+
+  try {
+    const { rows } = await sql`SELECT DISTINCT INDEX_NAME AS name FROM information_schema.STATISTICS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings'`.execute(db);
+    const existing = new Set(rows.map((row) => row.name));
+
+    for (const [name, columns] of Object.entries(indexes)) {
+      if (existing.has(name)) continue;
+      await db.schema.createIndex(name).on("bookings").columns(columns).execute();
+      logger.info(`Index ${name} created`);
+    }
+  } catch (error) {
+    logger.error(`Error creating the bookings indexes: ${error.message}`);
+  }
 }
 
 /**
@@ -328,10 +354,22 @@ async function migrateBookingDatesToUtc() {
  */
 export async function dbCheckExistence(table, id) {
   assertValidTable(table);
-  return await db.transaction().execute(async (trx) => {
-    const result = await trx.selectFrom(table).select("id").where("id", "=", id).execute();
-    return result.length > 0;
-  });
+  const result = await db.selectFrom(table).select("id").where("id", "=", id).execute();
+  return result.length > 0;
+}
+
+/**
+ * Finds which of the given IDs already exist in a table.
+ * @async
+ * @param {string} table - Table name.
+ * @param {string[]} ids - IDs to look for.
+ * @returns {Promise<Set<string>>} - The IDs that exist.
+ */
+export async function dbGetExistingIds(table, ids) {
+  assertValidTable(table);
+  if (ids.length === 0) return new Set();
+  const rows = await db.selectFrom(table).select("id").where("id", "in", ids).execute();
+  return new Set(rows.map((row) => row.id));
 }
 
 /**
@@ -343,26 +381,22 @@ export async function dbCheckExistence(table, id) {
  */
 export async function dbGetOne(table, id) {
   assertValidTable(table);
-  return await db.transaction().execute(async (trx) => {
-    return await trx.selectFrom(table).selectAll().where("id", "=", id).execute();
-  });
+  return await db.selectFrom(table).selectAll().where("id", "=", id).execute();
 }
 
 /**
- * Gets all records from a table.
+ * Gets all records from a table, ordered by ID.
  * @async
  * @param {string} table - Table name.
  * @returns {Promise<Array>} - Returns all records from the table.
  */
 export async function dbGetAll(table) {
   assertValidTable(table);
-  return await db.transaction().execute(async (trx) => {
-    return await trx.selectFrom(table).selectAll().execute();
-  });
+  return await db.selectFrom(table).selectAll().orderBy("id").execute();
 }
 
 /**
- * Gets records from a table that meet certain conditions.
+ * Gets records from a table that meet certain conditions, ordered by ID.
  * @async
  * @param {string} table - Table name.
  * @param {Array|Object} conditions - Conditions to filter the records.
@@ -370,15 +404,98 @@ export async function dbGetAll(table) {
  */
 export async function dbGetWhere(table, conditions) {
   assertValidTable(table);
-  return await db.transaction().execute(async (trx) => {
-    if (!Array.isArray(conditions)) {
-      conditions = [conditions];
-    }
-    let query = trx.selectFrom(table).selectAll();
-    conditions.forEach((condition) => {
-      query = query.where(condition.field, condition.operator, condition.value);
-    });
-    return await query.execute();
+  if (!Array.isArray(conditions)) {
+    conditions = [conditions];
+  }
+  let query = db.selectFrom(table).selectAll();
+  conditions.forEach((condition) => {
+    query = query.where(condition.field, condition.operator, condition.value);
+  });
+  return await query.orderBy("id").execute();
+}
+
+const jsonDate = (column) => sql`DATE_FORMAT(${sql.ref(column)}, '%Y-%m-%dT%H:%i:%s.000Z')`.as(column);
+
+// Columns of the lists that are sent as they are read.
+const LIST_COLUMNS = {
+  bookings: [
+    "id",
+    "eventId",
+    "space",
+    jsonDate("bookingDate"),
+    "bookedBy",
+    jsonDate("bookedDate"),
+    "info",
+    "status",
+    "deleted",
+    "groupId",
+  ],
+  users: [
+    "id",
+    "name",
+    "email",
+    "type",
+    "createdBy",
+    jsonDate("createdDate"),
+    jsonDate("lastLogin"),
+    "lang",
+    "theme",
+    "deleted",
+    "sessionVersion",
+  ],
+};
+
+/**
+ * Gets the bookings or users that meet certain conditions, ordered by ID, with their dates already written as JSON and
+ * without password hashes.
+ * @async
+ * @param {"bookings"|"users"} table - Table name.
+ * @param {Array} [conditions] - Conditions to filter the records.
+ * @returns {Promise<Array>} - Returns the records that meet the conditions.
+ */
+export async function dbGetList(table, conditions = []) {
+  let query = db.selectFrom(table).select(LIST_COLUMNS[table]);
+  conditions.forEach(({ field, operator, value }) => {
+    query = query.where(field, operator, value);
+  });
+  return await query.orderBy("id").execute();
+}
+
+/**
+ * Counts the records of a table that meet certain conditions, without reading them.
+ * @async
+ * @param {string} table - Table name.
+ * @param {Array} [conditions] - Conditions to filter the records.
+ * @param {Object<string, Object>} [groups] - Extra counts by name, each with the condition its records must also meet.
+ * @returns {Promise<Object<string, number>>} - The `total` and one number per group.
+ */
+export async function dbCount(table, conditions = [], groups = {}) {
+  assertValidTable(table);
+  let query = db
+    .selectFrom(table)
+    .select((eb) => [
+      eb.fn.countAll().as("total"),
+      ...Object.entries(groups).map(([name, { field, operator, value }]) =>
+        eb.fn.count(eb.case().when(field, operator, value).then(1).end()).as(name),
+      ),
+    ]);
+  conditions.forEach((condition) => {
+    query = query.where(condition.field, condition.operator, condition.value);
+  });
+  return (await query.execute())[0];
+}
+
+/**
+ * Counts all, active and inactive (deleted) records of a table.
+ * @async
+ * @param {string} table - Table name.
+ * @param {Array} [conditions] - Conditions to filter the records.
+ * @returns {Promise<{total: number, active: number, inactive: number}>}
+ */
+export async function dbCountByStatus(table, conditions = []) {
+  return await dbCount(table, conditions, {
+    active: { field: "deleted", operator: "=", value: false },
+    inactive: { field: "deleted", operator: "=", value: true },
   });
 }
 

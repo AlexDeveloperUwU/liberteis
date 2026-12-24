@@ -27,10 +27,12 @@ const removeLocalStorageItem = (key) => {
   }
 };
 
+export const getStoredLocale = () => getLocalStorageItem("locale", "gl");
+
 export const useMainStore = defineStore("main", () => {
   const authStore = useAuthStore();
 
-  const locale = ref(authStore.user?.lang || getLocalStorageItem("locale", "gl"));
+  const locale = ref(authStore.user?.lang || getStoredLocale());
   const theme = ref(authStore.user?.theme || getLocalStorageItem("theme", "system"));
   const sidebarCollapsed = ref(getLocalStorageItem("sidebarCollapsed", "true") === "true");
   const version = ref(null);

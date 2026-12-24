@@ -46,7 +46,7 @@ export async function addUser(user) {
     user.lang = "gl";
   }
   user.id = await id.generateId("user");
-  user.hashedPassword = ds.encryptPass(user.password);
+  user.hashedPassword = await ds.encryptPass(user.password);
   const tempPassword = user.password;
   delete user.password;
   user.lastLogin = undefined;
@@ -154,7 +154,7 @@ async function isLastActiveAdmin(user) {
  */
 export async function verifyUserPassword(id, password) {
   const [user] = await dbc.dbGetOne("users", id);
-  return Boolean(user && password && ds.validatePass(password, user.hashedPassword));
+  return Boolean(user && password && (await ds.validatePass(password, user.hashedPassword)));
 }
 
 /**
@@ -239,7 +239,7 @@ export async function updateUserPassword(id, pass, invalidateOtherSessions = tru
     return ErrorManager.returnError("invalidParameters");
   }
 
-  const updateData = { hashedPassword: ds.encryptPass(pass) };
+  const updateData = { hashedPassword: await ds.encryptPass(pass) };
 
   try {
     const userResult = await dbc.dbGetOne("users", id);
@@ -560,28 +560,19 @@ export async function getUsers(status = "active") {
   try {
     switch (status) {
       case "all":
-        result = await dbc.dbGetAll("users");
+        result = await dbc.dbGetList("users");
         break;
       case "active":
-        result = await dbc.dbGetWhere("users", {
-          field: "deleted",
-          operator: "=",
-          value: false,
-        });
+        result = await dbc.dbGetList("users", [{ field: "deleted", operator: "=", value: false }]);
         break;
       case "inactive":
-        result = await dbc.dbGetWhere("users", {
-          field: "deleted",
-          operator: "=",
-          value: true,
-        });
+        result = await dbc.dbGetList("users", [{ field: "deleted", operator: "=", value: true }]);
         break;
       default:
         return ErrorManager.returnError("invalidParameters");
     }
 
-    const usersWithoutPassword = result.map(({ hashedPassword, ...user }) => user);
-    return ErrorManager.returnSuccess(200, "Users retrieved successfully", usersWithoutPassword);
+    return ErrorManager.returnSuccess(200, "Users retrieved successfully", result);
   } catch (error) {
     logger.error(`Error retrieving users from the database: ${error.message}`);
     return ErrorManager.handleError(error);
@@ -599,33 +590,21 @@ export async function getUsersCount(type = null) {
 
     switch (type) {
       case "all": {
-        const total = await dbc.dbGetAll("users");
-        resultData = { totales: total.length };
+        resultData = { totales: (await dbc.dbCount("users")).total };
         break;
       }
       case "active": {
-        const activeFilters = [{ field: "deleted", operator: "=", value: false }];
-        const activos = await dbc.dbGetWhere("users", activeFilters);
-        resultData = { activos: activos.length };
+        const { active } = await dbc.dbCountByStatus("users");
+        resultData = { activos: active };
         break;
       }
       case "inactive": {
-        const inactiveFilters = [{ field: "deleted", operator: "=", value: true }];
-        const inactivos = await dbc.dbGetWhere("users", inactiveFilters);
-        resultData = { inactivos: inactivos.length };
+        const { inactive } = await dbc.dbCountByStatus("users");
+        resultData = { inactivos: inactive };
         break;
       }
       case null: {
-        const total = await dbc.dbGetAll("users");
-        const activeFilters = [{ field: "deleted", operator: "=", value: false }];
-        const activos = await dbc.dbGetWhere("users", activeFilters);
-        const inactiveFilters = [{ field: "deleted", operator: "=", value: true }];
-        const inactivos = await dbc.dbGetWhere("users", inactiveFilters);
-        resultData = {
-          total: total.length,
-          active: activos.length,
-          inactive: inactivos.length,
-        };
+        resultData = await dbc.dbCountByStatus("users");
         break;
       }
       default:

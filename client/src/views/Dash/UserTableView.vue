@@ -280,13 +280,14 @@ const isAdminAccount = (user) => {
   return user.createdBy === "System" && user.name === "Administrador";
 };
 
+const userNames = computed(() => new Map(users.value.map((user) => [user.id, user.name])));
+
 const getCreatedByName = (createdById) => {
   if (createdById === "System") {
     return "Sistema";
   }
 
-  const creator = users.value.find((u) => u.id === createdById);
-  return creator ? creator.name : createdById;
+  return userNames.value.get(createdById) ?? createdById;
 };
 
 const modal = useModal();

@@ -621,6 +621,10 @@ export const loadBookingCreateData = async (to) => {
 };
 
 export const loadBookingEditData = async (to) => {
+  // The form shows itself once it has the spaces. Asking for them now saves it a round trip; it handles their errors.
+  const spacesRequest = http.get("/api/spaces");
+  spacesRequest.catch(() => {});
+
   try {
     const bookingId = to.params.id;
     const [bookingResponse, eventsResponse] = await Promise.allSettled([
@@ -656,6 +660,7 @@ export const loadBookingEditData = async (to) => {
     }
 
     to.meta.initialData = {
+      spacesRequest,
       booking,
       events,
       error: hasError,
@@ -664,6 +669,7 @@ export const loadBookingEditData = async (to) => {
   } catch (error) {
     console.error("Error fetching booking data:", error.message || error);
     to.meta.initialData = {
+      spacesRequest,
       booking: null,
       events: [],
       error: true,

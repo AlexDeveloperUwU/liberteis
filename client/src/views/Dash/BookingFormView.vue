@@ -493,8 +493,19 @@ onMounted(async () => {
     }
   }
 
+  // The author and the category don't depend on the spaces, so they are requested at the same time.
+  if (isEditMode.value && route.meta.initialData?.booking) {
+    const { booking, events: loadedEvents = [] } = route.meta.initialData;
+    initialBookingData.value = booking;
+    const event = loadedEvents.find((e) => e.id === booking.eventId);
+    if (event?.category) {
+      startCategory = { id: event.category, request: http.get(`/api/categories?id=${event.category}`) };
+      startCategory.request.catch(() => {});
+    }
+  }
+
   try {
-    const spacesResponse = await http.get("/api/spaces");
+    const spacesResponse = await (route.meta.initialData?.spacesRequest ?? http.get("/api/spaces"));
     if (spacesResponse.data.success) {
       allSpaces.value = spacesResponse.data.data;
       availableSpaces.value = spacesResponse.data.data;
@@ -518,6 +529,7 @@ onMounted(async () => {
 
       if (selectedEvent.value) {
         await updateSelectedEventInfo();
+        startCategory = null;
       }
 
       isLoading.value = false;
@@ -532,6 +544,9 @@ onMounted(async () => {
     isLoading.value = false;
   }
 });
+
+// Request for the category of the booking being edited, shared by everything that needs it while the form opens.
+let startCategory = null;
 
 const updateSelectedEventInfo = async () => {
   if (!selectedEvent.value || events.value.length === 0) {
@@ -551,7 +566,9 @@ const updateSelectedEventInfo = async () => {
 
   if (event.category) {
     try {
-      const categoryResponse = await http.get(`/api/categories?id=${event.category}`);
+      const categoryResponse = await (startCategory?.id === event.category
+        ? startCategory.request
+        : http.get(`/api/categories?id=${event.category}`));
       if (categoryResponse.data.success) {
         selectedEventCategoryInfo.value = categoryResponse.data.data;
         await loadSpacesForCategory(selectedEventCategoryInfo.value);

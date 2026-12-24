@@ -1,58 +1,24 @@
 import { createI18n } from "vue-i18n";
 
-const localesGlob = import.meta.glob("./locales/**/**.json");
+const localeLoaders = import.meta.glob("./locales/*/index.js", { import: "default" });
 
 const loadedLocales = new Set();
 
 async function loadLocaleMessages(localeCodes) {
-  const messages = {};
+  const entries = await Promise.all(
+    localeCodes
+      .filter((locale) => localeLoaders[`./locales/${locale}/index.js`])
+      .map(async (locale) => [locale, await localeLoaders[`./locales/${locale}/index.js`]()]),
+  );
 
-  const entries = Object.entries(localesGlob).filter(([path]) => {
-    const match = path.match(/^\.\/locales\/([a-zA-Z0-9-_]+)\//);
-    return match && localeCodes.includes(match[1]);
-  });
+  return Object.fromEntries(entries);
+}
 
-  const loaded = await Promise.all(entries.map(([path, importFn]) => importFn().then((mod) => [path, mod])));
-
-  for (const [path, mod] of loaded) {
-    const matchedPages = path.match(/\.\/locales\/([a-zA-Z0-9-_]+)\/pages\/([a-zA-Z0-9-_]+)\/([a-zA-Z0-9-_]+)\.json$/);
-    const matchedComponents = path.match(/\.\/locales\/([a-zA-Z0-9-_]+)\/components\/([a-zA-Z0-9-_]+)\.json$/);
-
-    if (matchedPages) {
-      const locale = matchedPages[1];
-      const categoria = matchedPages[2];
-      const nombre = matchedPages[3];
-
-      if (!messages[locale]) {
-        messages[locale] = {};
-      }
-
-      if (!messages[locale].pages) {
-        messages[locale].pages = {};
-      }
-
-      if (!messages[locale].pages[categoria]) {
-        messages[locale].pages[categoria] = {};
-      }
-
-      messages[locale].pages[categoria][nombre] = mod.default;
-    } else if (matchedComponents) {
-      const locale = matchedComponents[1];
-      const nombre = matchedComponents[2];
-
-      if (!messages[locale]) {
-        messages[locale] = {};
-      }
-
-      if (!messages[locale].components) {
-        messages[locale].components = {};
-      }
-
-      messages[locale].components[nombre] = mod.default;
-    }
-  }
-
-  return messages;
+/**
+ * Starts downloading the messages the app will most likely need, so they are ready when the i18n instance is created.
+ */
+function preloadMessages(locale) {
+  loadLocaleMessages([locale, "gl"]).catch(() => {});
 }
 
 let i18n;
@@ -93,4 +59,4 @@ async function createI18nInstance(mainStore) {
   return i18n;
 }
 
-export { createI18nInstance, ensureLocaleLoaded, i18n };
+export { createI18nInstance, ensureLocaleLoaded, preloadMessages, i18n };

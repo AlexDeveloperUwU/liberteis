@@ -1,4 +1,4 @@
-import router from "express";
+import { Router } from "express";
 import bookingsApi from "./api/bookingsApi.js";
 import categoriesApi from "./api/categoriesApi.js";
 import configApi from "./api/configApi.js";
@@ -9,13 +9,14 @@ import authApi from "./api/authApi.js";
 import utilsApi from "./api/utilsApi.js";
 import * as dbc from "../db/dbController.js";
 import { logger } from "../utils/logger.js";
+import { compressJson } from "../utils/compressJson.js";
 import ErrorManager from "../errors/errorManager.js";
 
 /**
  * Main router for all API routes.
  * @type {import('express').Router}
  */
-const apiRouter = router();
+const apiRouter = Router();
 export default apiRouter;
 
 /**
@@ -45,6 +46,7 @@ const userMiddleware = async (req, res, next) => {
   next();
 };
 
+apiRouter.use(compressJson);
 apiRouter.use(userMiddleware);
 
 /**

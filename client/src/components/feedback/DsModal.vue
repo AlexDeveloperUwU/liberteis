@@ -1,8 +1,9 @@
 <script setup>
+import { nextTick, onBeforeUnmount, useId, useTemplateRef, watch } from "vue";
 import { X } from "@lucide/vue";
 import DsButton from "../core/DsButton.vue";
 
-defineProps({
+const props = defineProps({
   open: { type: Boolean, default: true },
   title: { type: String, default: null },
   width: { type: String, default: "md", validator: (v) => ["sm", "md", "lg", "xl", "2xl"].includes(v) },
@@ -13,6 +14,46 @@ const emit = defineEmits(["close"]);
 
 const widthClass = { sm: "max-w-sm", md: "max-w-md", lg: "max-w-lg", xl: "max-w-xl", "2xl": "max-w-2xl" };
 const actionVariant = { default: "neutral", primary: "primary", danger: "danger", secondary: "successSoft" };
+
+const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex='0']";
+const titleId = useId();
+const panel = useTemplateRef("panel");
+let previousFocus = null;
+
+const onKeydown = (event) => {
+  // With several dialogs open, only the one on top reacts.
+  if (event.defaultPrevented || [...document.querySelectorAll("[aria-modal='true']")].at(-1) !== panel.value) return;
+
+  if (event.key === "Escape") {
+    emit("close");
+  } else if (event.key === "Tab") {
+    const items = [...panel.value.querySelectorAll(FOCUSABLE)];
+    const inside = panel.value.contains(document.activeElement) && document.activeElement !== panel.value;
+    const edge = event.shiftKey ? items[0] : items.at(-1);
+    if (!items.length || (inside && document.activeElement !== edge)) return;
+    event.preventDefault();
+    (event.shiftKey ? items.at(-1) : items[0]).focus();
+  }
+};
+
+const deactivate = () => {
+  document.removeEventListener("keydown", onKeydown);
+  previousFocus?.focus?.({ preventScroll: true });
+  previousFocus = null;
+};
+
+watch(
+  () => props.open && !props.inline,
+  async (active) => {
+    if (!active) return deactivate();
+    previousFocus = document.activeElement;
+    document.addEventListener("keydown", onKeydown);
+    await nextTick();
+    panel.value?.focus({ preventScroll: true });
+  },
+  { immediate: true },
+);
+onBeforeUnmount(deactivate);
 </script>
 
 <template>
@@ -33,13 +74,22 @@ const actionVariant = { default: "neutral", primary: "primary", danger: "danger"
         leave-to-class="opacity-0 scale-95">
         <div
           v-if="open"
-          class="w-full bg-background-100 border-[1.5px] border-background-300 rounded-lg shadow-xl"
+          ref="panel"
+          role="dialog"
+          :aria-modal="inline ? undefined : 'true'"
+          :aria-labelledby="title ? titleId : undefined"
+          tabindex="-1"
+          class="w-full bg-background-100 border-[1.5px] border-background-300 rounded-lg shadow-xl outline-none"
           :class="widthClass[width]">
           <header
             v-if="title"
             class="flex items-center justify-between px-6 py-4 border-b-[1.5px] border-background-300">
-            <h2 class="font-display font-bold text-xl text-text-heading">{{ title }}</h2>
-            <button type="button" @click="emit('close')" class="text-text-500 hover:text-text-800">
+            <h2 :id="titleId" class="font-display font-bold text-xl text-text-heading">{{ title }}</h2>
+            <button
+              type="button"
+              :aria-label="$t('components.modals.common.close')"
+              @click="emit('close')"
+              class="text-text-500 hover:text-text-800">
               <X class="w-5 h-5" />
             </button>
           </header>

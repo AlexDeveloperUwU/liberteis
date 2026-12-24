@@ -1,15 +1,20 @@
 import crypto from "crypto";
+import { promisify } from "util";
 import { getKey, getEncryptionKey } from "./secretKey.js";
 
-export function encryptPass(pass) {
+// Hashing is slow on purpose, so it runs outside the main thread: otherwise every other request waits for it.
+const pbkdf2 = promisify(crypto.pbkdf2);
+const hashPass = async (pass, salt) => (await pbkdf2(pass, salt, 100000, 64, "sha512")).toString("hex");
+
+export async function encryptPass(pass) {
   const salt = crypto.randomBytes(16).toString("hex");
-  const hash = crypto.pbkdf2Sync(pass, salt, 100000, 64, "sha512").toString("hex");
+  const hash = await hashPass(pass, salt);
   return `${salt}:${hash}`;
 }
 
-export function validatePass(pass, storedHash) {
+export async function validatePass(pass, storedHash) {
   const [salt, originalHash] = storedHash.split(":");
-  const hash = crypto.pbkdf2Sync(pass, salt, 100000, 64, "sha512").toString("hex");
+  const hash = await hashPass(pass, salt);
 
   const hashBuffer = Buffer.from(hash, "hex");
   const originalBuffer = Buffer.from(originalHash, "hex");
