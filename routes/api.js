@@ -9,6 +9,7 @@ import authApi from "./api/authApi.js";
 import utilsApi from "./api/utilsApi.js";
 import * as dbc from "../db/dbController.js";
 import { logger } from "../utils/logger.js";
+import { compressJson } from "../utils/compressJson.js";
 import ErrorManager from "../errors/errorManager.js";
 
 /**
@@ -45,6 +46,7 @@ const userMiddleware = async (req, res, next) => {
   next();
 };
 
+apiRouter.use(compressJson);
 apiRouter.use(userMiddleware);
 
 /**
