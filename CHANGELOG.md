@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Mostly performance work: pages look and behave the same, and API responses, permissions and stored data don't change.
+Mostly performance work: pages look the same, and permissions don't change. The bug fixes are listed under "Fixed".
 
 ### Added
 
@@ -31,6 +31,11 @@ Mostly performance work: pages look and behave the same, and API responses, perm
 
 - Every visit to the home page kept the previous one and its bookings in memory until the tab was closed.
 - With `NODE_ENV=production` behind a reverse proxy (such as Caddy), signing in succeeded but the session cookie was never sent.
+- Creating, deactivating or reactivating a user returned an error although the change was saved, because the `lucide-static` dependency was missing.
+- A space could be booked twice at the same time when a request sent the event ID in lower case.
+- Dialogs close with Escape, are announced to screen readers, and keep the keyboard focus inside while open.
+- `/api` responses no longer send `X-Powered-By`.
+- Missing files under `/assets` return a 404 instead of the page with status 200.
 
 ## [2.13.2] - 2026-12-16
 
