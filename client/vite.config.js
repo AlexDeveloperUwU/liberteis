@@ -1,11 +1,38 @@
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath, URL } from "node:url";
+import { promisify } from "node:util";
+import { brotliCompress, gzip } from "node:zlib";
 
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
 
+const compressBrotli = promisify(brotliCompress);
+const compressGzip = promisify(gzip);
+
+// Leaves a .br and a .gz copy next to each built script and style; the server sends them (utils/precompressed.js).
+const compressAssets = () => ({
+  name: "compress-assets",
+  apply: "build",
+  async writeBundle({ dir }, bundle) {
+    const files = Object.keys(bundle).filter((file) => /\.(js|css)$/.test(file));
+
+    await Promise.all(
+      files.map(async (file) => {
+        const target = join(dir, file);
+        const content = await readFile(target);
+        if (content.length < 1024) return;
+
+        await writeFile(`${target}.br`, await compressBrotli(content));
+        await writeFile(`${target}.gz`, await compressGzip(content, { level: 9 }));
+      }),
+    );
+  },
+});
+
 export default defineConfig({
-  plugins: [vue(), tailwindcss()],
+  plugins: [vue(), tailwindcss(), compressAssets()],
   server: {
     proxy: {
       "/api": {
