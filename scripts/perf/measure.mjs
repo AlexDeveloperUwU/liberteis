@@ -281,6 +281,8 @@ async function api() {
     ["anon", "/api/auth/me"],
     ["anon", "/api/utils/version"],
     ["anon", "/"],
+    ["admin", "/theme-init.js"],
+    ["admin", "/dash/home"],
     ...["normal", "manager", "admin"].flatMap((role) =>
       [
         "/api/auth/me",
