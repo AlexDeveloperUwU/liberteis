@@ -416,17 +416,45 @@ export async function dbGetWhere(table, conditions) {
 
 const jsonDate = (column) => sql`DATE_FORMAT(${sql.ref(column)}, '%Y-%m-%dT%H:%i:%s.000Z')`.as(column);
 
+// Columns of the lists that are sent as they are read.
+const LIST_COLUMNS = {
+  bookings: [
+    "id",
+    "eventId",
+    "space",
+    jsonDate("bookingDate"),
+    "bookedBy",
+    jsonDate("bookedDate"),
+    "info",
+    "status",
+    "deleted",
+    "groupId",
+  ],
+  users: [
+    "id",
+    "name",
+    "email",
+    "type",
+    "createdBy",
+    jsonDate("createdDate"),
+    jsonDate("lastLogin"),
+    "lang",
+    "theme",
+    "deleted",
+    "sessionVersion",
+  ],
+};
+
 /**
- * Gets the bookings that meet certain conditions, ordered by ID, with their dates already written as JSON.
+ * Gets the bookings or users that meet certain conditions, ordered by ID, with their dates already written as JSON and
+ * without password hashes.
  * @async
- * @param {Array} [conditions] - Conditions to filter the bookings.
- * @returns {Promise<Array>} - Returns the bookings that meet the conditions.
+ * @param {"bookings"|"users"} table - Table name.
+ * @param {Array} [conditions] - Conditions to filter the records.
+ * @returns {Promise<Array>} - Returns the records that meet the conditions.
  */
-export async function dbGetBookingsJson(conditions = []) {
-  let query = db
-    .selectFrom("bookings")
-    .select(["id", "eventId", "space", jsonDate("bookingDate"), "bookedBy", jsonDate("bookedDate"), "info", "status"])
-    .select(["deleted", "groupId"]);
+export async function dbGetList(table, conditions = []) {
+  let query = db.selectFrom(table).select(LIST_COLUMNS[table]);
   conditions.forEach(({ field, operator, value }) => {
     query = query.where(field, operator, value);
   });

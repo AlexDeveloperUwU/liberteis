@@ -565,7 +565,7 @@ export async function getBookings(status = "active", userId = null, filters = {}
       return ErrorManager.returnError("invalidParameters");
     }
 
-    result = await dbc.dbGetBookingsJson(built.conditions);
+    result = await dbc.dbGetList("bookings", built.conditions);
 
     if (result.length === 0) {
       return ErrorManager.returnSuccess(200, "No bookings found", []);
@@ -599,7 +599,7 @@ export async function getBookingsJoined(status = "active", userId = null, filter
     // The metrics count every booking, not only the ones returned, so they are counted at the same time.
     const metricsRequest = getBookingsCount(userId, null);
 
-    const bookingRows = await dbc.dbGetBookingsJson(built.conditions);
+    const bookingRows = await dbc.dbGetList("bookings", built.conditions);
 
     const activeBookings = bookingRows.filter((b) => !b.deleted && b.isActive !== false);
 
