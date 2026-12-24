@@ -4,9 +4,9 @@ import { createApp } from "vue";
 import { createPinia } from "pinia";
 import { setUnauthorizedHandler } from "./utils/http";
 import App from "./App.vue";
-import router from "./router";
-import { createI18nInstance } from "./i18n";
-import { useMainStore } from "./stores/mainStore";
+import router, { preloadStartView } from "./router";
+import { createI18nInstance, preloadMessages } from "./i18n";
+import { getStoredLocale, useMainStore } from "./stores/mainStore";
 import { useAuthStore } from "./stores/authStore";
 
 setUnauthorizedHandler((error) => {
@@ -32,6 +32,8 @@ const initApp = async () => {
     app.use(pinia);
 
     const authStore = useAuthStore();
+    preloadMessages(authStore.user?.lang || getStoredLocale());
+    preloadStartView();
     await authStore.initSession();
 
     const mainStore = useMainStore();

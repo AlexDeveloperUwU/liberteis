@@ -14,6 +14,13 @@ async function loadLocaleMessages(localeCodes) {
   return Object.fromEntries(entries);
 }
 
+/**
+ * Starts downloading the messages the app will most likely need, so they are ready when the i18n instance is created.
+ */
+function preloadMessages(locale) {
+  loadLocaleMessages([locale, "gl"]).catch(() => {});
+}
+
 let i18n;
 
 async function ensureLocaleLoaded(locale) {
@@ -52,4 +59,4 @@ async function createI18nInstance(mainStore) {
   return i18n;
 }
 
-export { createI18nInstance, ensureLocaleLoaded, i18n };
+export { createI18nInstance, ensureLocaleLoaded, preloadMessages, i18n };
