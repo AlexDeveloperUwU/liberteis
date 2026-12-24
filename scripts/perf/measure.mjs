@@ -599,6 +599,8 @@ async function ui() {
       ["events search", "/dash/events", (p) => p.locator("main input").first().fill("poesía")],
       ["events sort by creator", "/dash/events", (p) => p.locator("thead button").nth(5).click()],
       ["events sort by category", "/dash/events", (p) => p.locator("thead button").nth(4).click()],
+      ["users search", "/dash/users", (p) => p.locator("main input").first().fill("perf")],
+      ["users sort", "/dash/users", (p) => p.locator("thead button").nth(1).click()],
       [
         "booking form open events",
         "/dash/bookings/new",
