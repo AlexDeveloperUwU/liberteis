@@ -92,7 +92,8 @@ async function main() {
         httpOnly: true,
         sameSite: "lax",
       },
-      proxy: false,
+      // No `proxy` option: the session then follows "trust proxy", so it knows that a request that reached the reverse
+      // proxy over HTTPS is secure. With `proxy: false` the secure cookie was never sent.
     }),
   );
 
