@@ -49,11 +49,4 @@ const httpLogger = pinoHttp({
   }),
 });
 
-const testsLogger = pino({
-  level: "info",
-  transport: {
-    targets: [createFileTransport("data/logs/tests.log", false, false)],
-  },
-});
-
-export { logger, httpLogger, testsLogger };
+export { logger, httpLogger };
