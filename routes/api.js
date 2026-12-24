@@ -1,4 +1,4 @@
-import router from "express";
+import { Router } from "express";
 import bookingsApi from "./api/bookingsApi.js";
 import categoriesApi from "./api/categoriesApi.js";
 import configApi from "./api/configApi.js";
@@ -16,7 +16,7 @@ import ErrorManager from "../errors/errorManager.js";
  * Main router for all API routes.
  * @type {import('express').Router}
  */
-const apiRouter = router();
+const apiRouter = Router();
 export default apiRouter;
 
 /**
