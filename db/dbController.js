@@ -328,10 +328,8 @@ async function migrateBookingDatesToUtc() {
  */
 export async function dbCheckExistence(table, id) {
   assertValidTable(table);
-  return await db.transaction().execute(async (trx) => {
-    const result = await trx.selectFrom(table).select("id").where("id", "=", id).execute();
-    return result.length > 0;
-  });
+  const result = await db.selectFrom(table).select("id").where("id", "=", id).execute();
+  return result.length > 0;
 }
 
 /**
@@ -343,9 +341,7 @@ export async function dbCheckExistence(table, id) {
  */
 export async function dbGetOne(table, id) {
   assertValidTable(table);
-  return await db.transaction().execute(async (trx) => {
-    return await trx.selectFrom(table).selectAll().where("id", "=", id).execute();
-  });
+  return await db.selectFrom(table).selectAll().where("id", "=", id).execute();
 }
 
 /**
@@ -356,9 +352,7 @@ export async function dbGetOne(table, id) {
  */
 export async function dbGetAll(table) {
   assertValidTable(table);
-  return await db.transaction().execute(async (trx) => {
-    return await trx.selectFrom(table).selectAll().execute();
-  });
+  return await db.selectFrom(table).selectAll().execute();
 }
 
 /**
@@ -370,16 +364,14 @@ export async function dbGetAll(table) {
  */
 export async function dbGetWhere(table, conditions) {
   assertValidTable(table);
-  return await db.transaction().execute(async (trx) => {
-    if (!Array.isArray(conditions)) {
-      conditions = [conditions];
-    }
-    let query = trx.selectFrom(table).selectAll();
-    conditions.forEach((condition) => {
-      query = query.where(condition.field, condition.operator, condition.value);
-    });
-    return await query.execute();
+  if (!Array.isArray(conditions)) {
+    conditions = [conditions];
+  }
+  let query = db.selectFrom(table).selectAll();
+  conditions.forEach((condition) => {
+    query = query.where(condition.field, condition.operator, condition.value);
   });
+  return await query.execute();
 }
 
 /**
