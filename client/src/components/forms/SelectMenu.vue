@@ -49,7 +49,12 @@ const selectedLabel = computed(
           <ListboxOptions
             class="absolute z-10 mt-1 w-full max-h-60 overflow-auto rounded-md bg-background-100 border-[1.5px] border-background-300 shadow-lg focus:outline-none py-1">
             <ListboxRegistry>
-              <ListboxOption v-for="opt in options" :key="opt.value" :value="opt.value" v-slot="{ active, selected }">
+              <ListboxOption
+                v-for="opt in options"
+                :key="opt.value"
+                :value="opt.value"
+                class="[content-visibility:auto] [contain-intrinsic-height:36px]"
+                v-slot="{ active, selected }">
                 <div
                   class="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer border-l-[3px] border-transparent"
                   :class="
