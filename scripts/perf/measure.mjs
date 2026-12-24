@@ -446,13 +446,17 @@ async function startFontServer() {
     execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", cert, "-days", "365", "-subj", "/CN=fonts"], { stdio: "ignore" }); // prettier-ignore
   }
   const handler = (req, res) => {
+    // Only the two hosts the page uses: the address to download from must never come from the request.
+    const css = req.headers.host === "fonts.googleapis.com";
+    if (!css && req.headers.host !== "fonts.gstatic.com") return res.writeHead(404).end();
+    const resource = req.url.replace(/^\/+/, "");
     const file = path.join(dir, crypto.createHash("sha1").update(req.headers.host + req.url).digest("hex")); // prettier-ignore
     if (!fs.existsSync(file)) {
       const ua =
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
-      execFileSync("curl", ["-sSf", "--compressed", "-A", ua, "-o", file, `https://${req.headers.host}${req.url}`]);
+      const url = css ? `https://fonts.googleapis.com/${resource}` : `https://fonts.gstatic.com/${resource}`;
+      execFileSync("curl", ["-sSf", "--compressed", "-A", ua, "-o", file, url]);
     }
-    const css = req.headers.host.startsWith("fonts.googleapis");
     const gzip = css ? { "content-encoding": "gzip" } : {};
     res.writeHead(200, { "content-type": css ? "text/css" : "font/woff2", "access-control-allow-origin": "*", "cache-control": css ? "private, max-age=86400" : "public, max-age=31536000", ...gzip }); // prettier-ignore
     res.end(css ? require("node:zlib").gzipSync(fs.readFileSync(file)) : fs.readFileSync(file));
@@ -469,8 +473,11 @@ async function withBrowser(run) {
   const server = await startServer();
   const cookies = {};
   for (const role of Object.keys(ROLES)) cookies[role] = (await login(role)).split(/=(.*)/s);
+  // Through a proxy the browser would skip the local fonts and get them from the internet.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/proxy/i.test(name)));
   const browser = await chromium.launch({
-    args: [`--host-resolver-rules=MAP fonts.googleapis.com:443 ${target},MAP fonts.gstatic.com:443 ${target}`, "--js-flags=--expose-gc", "--enable-precise-memory-info"], // prettier-ignore
+    env,
+    args: ["--no-proxy-server", `--host-resolver-rules=MAP fonts.googleapis.com:443 ${target},MAP fonts.gstatic.com:443 ${target}`, "--js-flags=--expose-gc", "--enable-precise-memory-info"], // prettier-ignore
   });
   try {
     return await run(async (role) => {
