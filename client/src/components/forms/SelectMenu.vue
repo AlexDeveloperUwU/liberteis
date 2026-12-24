@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from "@headlessui/vue";
 import { Check, ChevronDown, XCircle } from "@lucide/vue";
 import { resolveIcon } from "../icons.js";
+import ListboxRegistry from "./ListboxRegistry.js";
 
 const props = defineProps({
   label: { type: String, default: null },
@@ -47,21 +48,23 @@ const selectedLabel = computed(
           leave-to-class="transform opacity-0 scale-95">
           <ListboxOptions
             class="absolute z-10 mt-1 w-full max-h-60 overflow-auto rounded-md bg-background-100 border-[1.5px] border-background-300 shadow-lg focus:outline-none py-1">
-            <ListboxOption v-for="opt in options" :key="opt.value" :value="opt.value" v-slot="{ active, selected }">
-              <div
-                class="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer border-l-[3px] border-transparent"
-                :class="
-                  selected
-                    ? 'bg-primary-100 border-l-primary-500 font-medium text-primary-700'
-                    : active
-                      ? 'border-l-primary-300 text-primary-600 bg-primary-50'
-                      : 'text-text-800'
-                ">
-                <component :is="optionIcon(opt.icon)" v-if="opt.icon" class="w-4 h-4" />
-                <span class="flex-1 truncate">{{ opt.label }}</span>
-                <Check v-if="selected" class="w-4 h-4" />
-              </div>
-            </ListboxOption>
+            <ListboxRegistry>
+              <ListboxOption v-for="opt in options" :key="opt.value" :value="opt.value" v-slot="{ active, selected }">
+                <div
+                  class="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer border-l-[3px] border-transparent"
+                  :class="
+                    selected
+                      ? 'bg-primary-100 border-l-primary-500 font-medium text-primary-700'
+                      : active
+                        ? 'border-l-primary-300 text-primary-600 bg-primary-50'
+                        : 'text-text-800'
+                  ">
+                  <component :is="optionIcon(opt.icon)" v-if="opt.icon" class="w-4 h-4" />
+                  <span class="flex-1 truncate">{{ opt.label }}</span>
+                  <Check v-if="selected" class="w-4 h-4" />
+                </div>
+              </ListboxOption>
+            </ListboxRegistry>
           </ListboxOptions>
         </transition>
       </div>
